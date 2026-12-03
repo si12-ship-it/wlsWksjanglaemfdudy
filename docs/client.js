@@ -379,6 +379,8 @@
     clearInterval(roleTimer);
     roleTimer = setInterval(() => { left -= 1; const el = $('role-left'); if (el) el.textContent = left; if (left <= 0) hideRoleIntro(); }, 1000);
   }
+  // 안내창 아무 곳이나 눌러도 닫혀요 (터치 화면에서 바로 이동 버튼을 쓸 수 있게).
+  $('role-overlay').addEventListener('pointerdown', () => { if (roleOpen()) hideRoleIntro(); });
   function castVote(target) { emit('vote', { target }); }
   function renderMeeting(snap) {
     const active = snap.phase === 'discussion' || snap.phase === 'voting';
@@ -591,6 +593,25 @@
     else if (key === 'escape' && mapOpen) mapOpen = false;
   });
   document.addEventListener('keyup', event => keys.delete(keyOf(event)));
+  // 터치 화면용 방향 버튼: 키보드 WASD와 똑같이 처리해요.
+  (function bindDpad() {
+    const dpad = $('mobile-dpad');
+    if (!dpad) return;
+    const dirKey = { up: 'w', down: 's', left: 'a', right: 'd' };
+    dpad.querySelectorAll('button[data-dir]').forEach(btn => {
+      const key = dirKey[btn.dataset.dir];
+      const release = () => keys.delete(key);
+      btn.addEventListener('pointerdown', event => {
+        event.preventDefault();
+        if (btn.setPointerCapture && event.pointerId !== undefined) { try { btn.setPointerCapture(event.pointerId); } catch (_) { /* optional */ } }
+        if (roleOpen()) hideRoleIntro();
+        if (!snapshot || snapshot.phase !== 'playing' || missionOpen || practiceOpen || mapOpen || $('common-dialog').open) return;
+        keys.add(key);
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave'].forEach(name => btn.addEventListener(name, release));
+      btn.addEventListener('contextmenu', event => event.preventDefault());
+    });
+  })();
   window.addEventListener('blur', stopInput);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopInput(); });
   let lastCanvasUse = 0;

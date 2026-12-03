@@ -381,3 +381,16 @@ body.is-ghost #ghost-label{color:#e8a199;font-weight:700}
 
 .task-sub{margin:0 0 8px;font-size:12px;line-height:1.5;color:#c3aa86}
 .task-item.spoil{color:#e7a79a;display:flex;gap:6px;align-items:center}.task-item.spoil:before{content:'✔';color:#d9695a}.task-item.spoil small{margin-left:auto;color:#c3aa86;font-size:11px;white-space:nowrap}
+
+/* 터치 화면(휴대폰·태블릿) 이동 버튼 */
+@media (pointer:coarse),(max-width:720px){
+.mobile-dpad{display:grid!important;position:absolute;left:16px;bottom:25px;z-index:5;grid-template-columns:58px 58px 58px;grid-template-rows:58px 58px 58px;gap:3px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mobile-dpad button{background:#4b3324d9;border:3px solid #9a7546;border-radius:0;color:#f2e7d2;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:3px 3px 0 #100b08;padding:0}
+.mobile-dpad button:active{background:#745337;transform:translate(3px,3px);box-shadow:none}
+.mobile-dpad button[data-dir=up]{grid-column:2;grid-row:1}
+.mobile-dpad button[data-dir=left]{grid-column:1;grid-row:2}
+.mobile-dpad button[data-dir=right]{grid-column:3;grid-row:2}
+.mobile-dpad button[data-dir=down]{grid-column:2;grid-row:3}
+.mobile-dpad span{display:none!important}
+.game-controls-note{display:none}
+}
