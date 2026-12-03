@@ -11,6 +11,7 @@
   const BRASS = '#c7a264';
   const FONT = '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   const ROOM_NAMES = { ballroom: '무도회장', library: '서재', lounge: '응접실', security: '경비실', electrical: '전기실', storage: '창고', greenhouse: '온실', infirmary: '의무실', garden: '정원', boiler: '보일러실', workshop: '작업실', yard: '마당' };
+  const FLOOR_MAT = { library: 'wood', lounge: 'wood', master: 'wood', guestroom: 'wood', archive: 'wood', attic: 'plank', workshop: 'plank', storage: 'plank', ballroom: 'marble', gallery: 'marble', infirmary: 'clinic', boiler: 'metal', electrical: 'metal', security: 'slate' };
   const STONE = ['#d3c2a5', '#b6a184', '#e2d2b6', '#a78f76'];
   const PROP_TYPES = ['books', 'telescope', 'tea', 'safe', 'fuses', 'crates', 'plant', 'microscope', 'fountain', 'boiler', 'tools', 'gramophone', 'clock', 'typewriter', 'radio', 'gears', 'bottles', 'flowers', 'medical', 'statue', 'pump', 'sewing', 'chess', 'painting', 'scroll', 'globe', 'candles', 'keys', 'wires', 'jars', 'seedlings', 'scales', 'sundial', 'pipes', 'workbench', 'piano', 'music', 'ledger', 'camera', 'generator', 'luggage', 'butterfly', 'vials', 'birdbath', 'valve', 'jewels', 'mirror', 'phonograph'];
   const EMPTY_WORLD = { width: 2400, height: 1700, rooms: [], corridors: [], obstacles: [], stations: [], vents: [], spawn: { x: 1200, y: 850 }, meeting: { x: 1200, y: 850 } };
@@ -75,7 +76,19 @@
     // World station kinds may describe a whole room rather than a particular prop.
     // Keep those rooms varied: five book tasks should not produce five cloned shelves.
     const generic = ['music', 'book', 'tea', 'security', 'electric', 'crate', 'plant', 'medical', 'garden', 'boiler', 'tool'];
-    if (generic.includes(kind)) return PROP_TYPES[((finite(station.id, 0) % 48) + 48) % 48];
+    if (generic.includes(kind)) {
+      // 방 성격에 맞는 물건만 쓰고, 정원용 물건(해시계, 새 물통 등)은 정원·마당 미션에만 놓아요.
+      const pools = {
+        music: ['gramophone', 'music', 'piano', 'phonograph', 'candles'], book: ['books', 'ledger', 'scroll', 'globe', 'telescope'],
+        tea: ['tea', 'chess', 'candles', 'mirror', 'jewels'], security: ['safe', 'keys', 'camera', 'typewriter', 'radio'],
+        electric: ['fuses', 'wires', 'generator', 'radio', 'fuses'], crate: ['crates', 'luggage', 'crates', 'jars', 'luggage'],
+        plant: ['plant', 'flowers', 'seedlings', 'plant', 'flowers'], medical: ['medical', 'vials', 'jars', 'bottles', 'microscope'],
+        garden: ['flowers', 'seedlings', 'birdbath', 'sundial', 'statue'], boiler: ['boiler', 'pipes', 'valve', 'pump', 'gears'],
+        tool: ['tools', 'workbench', 'gears', 'sewing', 'tools']
+      };
+      const pool = pools[kind] || pools.crate;
+      return pool[Math.floor(Math.abs(finite(station.id, 0)) / 11) % pool.length];
+    }
     const aliases = [['telescope', /telescope|astronom|별|망원/], ['microscope', /microscop|현미/], ['gramophone', /gramophone|phonograph|축음/], ['safe', /safe|금고/], ['plant', /plant|water|식물|물주/], ['books', /book|shelf|책/], ['fuses', /fuse|breaker|퓨즈/], ['pipes', /pipe|배관/], ['clock', /clock|시계/], ['tea', /tea|찻/], ['piano', /piano|피아노/], ['radio', /radio|주파수/], ['medical', /medical|bandage|붕대/], ['wires', /wire|배선/], ['generator', /generator|발전/], ['boiler', /boiler|보일러/], ['painting', /painting|그림/], ['keys', /key|열쇠/], ['crates', /crate|상자/], ['flowers', /flower|꽃/]];
     const match = aliases.find(pair => pair[1].test(kind));
     return match ? match[0] : PROP_TYPES[((finite(station.id, 0) % 48) + 48) % 48];
@@ -272,14 +285,14 @@
     const bob = o.moving && !o.reduced ? Math.sin(o.time * 0.010) * 1.7 : 0;
     const step = o.moving && !o.reduced ? Math.sin(o.time * 0.014) * 1.35 : 0;
     const look = Math.round(clamp(finite(o.facing, 0), -2, 2) / 2);
-    const spr = buildSprite(species, !!o.ghost);
+    const spr = buildSprite(species, false);
     const px = col => (col - SPR_CX) * U, py = row => (row - SPR_BASE) * U - SPR_FEET;
     const cell = (col, row, w, h, ch) => { c.fillStyle = colors[ch]; c.fillRect(px(col), py(row), w * U + 0.35, h * U + 0.35); };
     c.save(); c.translate(x, y);
     if (!o.avatar) ellipse(c, 0, 2, 15, 5, o.ghost ? '#0e292820' : '#0e292855');
-    c.globalAlpha = o.ghost ? 0.5 : 1;
+    c.globalAlpha = o.ghost ? 0.42 : 1;
     c.translate(0, bob);
-    if (!o.ghost) {
+    {
       // 두 발: 걸을 때 번갈아 움직여요.
       c.fillStyle = INK; c.fillRect(-10, -SPR_FEET + step, 8, SPR_FEET); c.fillRect(2, -SPR_FEET - step, 8, SPR_FEET);
       c.fillStyle = skin; c.fillRect(-9, -SPR_FEET + step, 6, SPR_FEET - 1); c.fillRect(3, -SPR_FEET - step, 6, SPR_FEET - 1);
@@ -289,7 +302,7 @@
     // 눈은 따로 그려서 바라보는 방향으로 한 칸씩 움직여요.
     for (const ex of [9, 17]) { cell(ex + look, spr.eyeRow, 2, 3, 'k'); cell(ex + look, spr.eyeRow, 1, 1, 'w'); }
     // ---- 꾸미기: 모자 · 안경 · 목 장식 (내 캐릭터에만 적용) ----
-    if (!o.ghost && o.style) {
+    if (o.style) {
       const st = o.style, ac = /^#[0-9a-f]{6}$/i.test(st.accent || '') ? st.accent : '#c77a70';
       const dk = tint(ac, -0.35), lt = tint(ac, 0.4), GOLD = '#f0c65e', PINK = '#f6b8c8';
       const R = (col, row, w, h, color) => { c.fillStyle = color; c.fillRect(px(col), py(row), w * U + 0.35, h * U + 0.35); };
@@ -382,6 +395,8 @@
       world.rooms.forEach((r, i) => this._roomDecor(c, r, i));
       world.rooms.forEach(r => this._walls(c, r, world));
       world.rooms.forEach(r => this._windows(c, r, world));
+      world.rooms.forEach(r => this._wallArt(c, r, world));
+      world.rooms.forEach(r => this._corners(c, r, world));
       // Obstacles share their engine footprint; all ornamentation is purely visual.
       (world.obstacles || []).slice().sort((a, b) => a.y + a.h - b.y - b.h).forEach((o, i) => this._obstacle(c, o, i));
       (world.stations || []).forEach(s => { if (Number.isFinite(s.x) && Number.isFinite(s.y)) stationProp(c, s); });
@@ -464,7 +479,8 @@
       const carpet = room === 'hall';
       const stone = !carpet;
       rect(c, x, y, w, h, carpet ? '#432b38' : '#b4a184');
-      if (carpet) {
+      if (FLOOR_MAT[room]) this._material(c, x, y, w, h, FLOOR_MAT[room], seed);
+      else if (carpet) {
         for (let yy = 0; yy < h; yy += 32) for (let xx = 0; xx < w; xx += 32) {
           const i = Math.floor((x + xx) / 32), j = Math.floor((y + yy) / 32), n = hash(i, j, seed);
           rect(c, x + xx + 1, y + yy + 1, 30, 30, n % 2 ? '#4c303d' : '#573641');
@@ -498,6 +514,92 @@
       c.strokeStyle = '#d8b78188'; c.lineWidth = 2; c.strokeRect(x + 15, y + 15, Math.max(0, w - 30), Math.max(0, h - 30)); c.restore();
     }
 
+    // 방마다 다른 바닥 재질: 마루, 거친 널판, 대리석, 병원 타일, 철판, 슬레이트.
+    _material(c, x, y, w, h, mat, seed) {
+      const pal = { wood: ['#a9784f', '#b88458', '#9c6d48', '#c0905f'], plank: ['#8d6a4a', '#7d5d41', '#9a7852', '#6f523a'] }[mat];
+      if (pal) {
+        const rh = mat === 'wood' ? 16 : 20, len = mat === 'wood' ? 64 : 80;
+        for (let yy = 0, j = 0; yy < h; yy += rh, j++) {
+          const off = hash(j, seed, 3) % len;
+          for (let xx = -off; xx < w; xx += len) {
+            const n = hash(Math.floor((x + xx) / len), j, seed + 11);
+            const px = x + Math.max(0, xx), pw = Math.min(x + w, x + xx + len) - px; if (pw <= 0) continue;
+            rect(c, px, y + yy, pw, rh, '#3a2619'); rect(c, px + 1, y + yy + 1, pw - 2, rh - 2, pal[n % 4]);
+            rect(c, px + 1, y + yy + 1, pw - 2, 2, '#ffe2b030'); rect(c, px + 1, y + yy + rh - 3, pw - 2, 2, '#2a180f33');
+            for (let g = 0; g < 2; g++) { const gx = px + 6 + (n >>> (g * 3)) % Math.max(1, pw - 18); line(c, gx, y + yy + 5 + g * 5, gx + 12, y + yy + 5 + g * 5, '#5e3d2744', 1); }
+            rect(c, px + 3, y + yy + rh / 2 - 1, 2, 2, '#2a180f66');
+          }
+        }
+        return;
+      }
+      const tile = mat === 'marble' ? 48 : mat === 'slate' ? 40 : 32;
+      for (let yy = 0; yy < h; yy += tile) for (let xx = 0; xx < w; xx += tile) {
+        const i = Math.floor(xx / tile), j = Math.floor(yy / tile), n = hash(i, j, seed + 5), px = x + xx, py = y + yy, t = tile;
+        if (mat === 'marble') {
+          rect(c, px, py, t, t, '#9a8c78'); rect(c, px + 1, py + 1, t - 2, t - 2, (i + j) % 2 ? '#eadfcc' : '#d3c7b4');
+          line(c, px + 6 + n % 14, py + 4, px + 20 + n % 18, py + t - 6, '#a6958055', 1); line(c, px + t - 8, py + 8 + n % 9, px + 12, py + 30 + n % 8, '#b3a28d44', 1);
+          poly(c, [[px + 3, py + 3], [px + 22, py + 3], [px + 3, py + 22]], '#ffffff2e');
+        } else if (mat === 'clinic') {
+          rect(c, px, py, t, t, '#9fb0ab'); rect(c, px + 1, py + 1, t - 2, t - 2, (i + j) % 2 ? '#e3ebe7' : '#d6e1de');
+          rect(c, px + 3, py + 3, t - 8, 1, '#ffffff88'); if (j % 4 === 0) rect(c, px + 1, py + t / 2 - 2, t - 2, 4, '#8fb4bd55');
+        } else if (mat === 'metal') {
+          rect(c, px, py, t, t, '#3f4b49'); rect(c, px + 1, py + 1, t - 2, t - 2, '#6f7b76');
+          for (const d of [[8, 8], [24, 8], [8, 24], [24, 24]]) poly(c, [[px + d[0], py + d[1] - 4], [px + d[0] + 4, py + d[1]], [px + d[0], py + d[1] + 4], [px + d[0] - 4, py + d[1]]], '#98a59f');
+          for (const d of [[3, 3], [t - 5, 3], [3, t - 5], [t - 5, t - 5]]) rect(c, px + d[0], py + d[1], 2, 2, '#c7b78a');
+        } else {
+          rect(c, px, py, t, t, '#2b3637'); rect(c, px + 1, py + 1, t - 2, t - 2, (i + j) % 2 ? '#4f5f60' : '#465557');
+          rect(c, px + 2, py + 2, t - 6, 1, '#ffffff22'); if (n % 4 === 0) line(c, px + 6, py + t - 10, px + 18, py + t - 20, '#2b363788', 1);
+        }
+      }
+    }
+
+    // 벽 가장자리에 드리우는 은은한 그림자 (입체감).
+    _ambient(c, r) {
+      const x = r.x, y = r.y, w = r.w, h = r.h; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+      const edge = (x0, y0, x1, y1, rx, ry, rw, rh) => { const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#1b0f1670'); g.addColorStop(1, '#1b0f1600'); c.fillStyle = g; c.fillRect(rx, ry, rw, rh); };
+      edge(x, y, x, y + 58, x, y, w, 58); edge(x, y + h, x, y + h - 40, x, y + h - 40, w, 40);
+      edge(x, y, x + 42, y, x, y, 42, h); edge(x + w, y, x + w - 42, y, x + w - 42, y, 42, h); c.restore();
+    }
+
+    // 북쪽 벽에 걸린 액자와 촛대 등. 창문, 문, 가구와 겹치지 않는 자리에만 놓여요.
+    _wallArt(c, r, world) {
+      const x = r.x, y = r.y, w = r.w, room = r.id;
+      if (w < 200 || r.outdoor || ['yard', 'garden', 'greenhouse', 'boiler', 'electrical', 'balcony'].includes(room)) return;
+      const adjacent = (world.corridors || []).concat(world.rooms.filter(o => o !== r));
+      const wc = Math.max(1, Math.min(3, Math.floor(w / 230))), winX = [];
+      for (let k = 0; k < wc; k++) winX.push(x + w * (k + 1) / (wc + 1));
+      for (let cx = x + 70; cx < x + w - 70; cx += 86) {
+        const n = hash(Math.round(cx), Math.round(y), 21), half = 18;
+        if (n % 5 < 2 || winX.some(wx => Math.abs(wx - cx) < 54)) continue;
+        if (adjacent.some(a => a.y <= y + 4 && a.y + a.h >= y - 4 && a.x < cx + half + 10 && a.x + a.w > cx - half - 10)) continue;
+        if ((world.obstacles || []).some(o => o.y < y + 34 && o.y + o.h > y - 10 && o.x < cx + half + 12 && o.x + o.w > cx - half - 12)) continue;
+        if ((world.stations || []).some(s => Math.abs(s.x - cx) < 46 && s.y < y + 60)) continue;
+        if (n % 3 === 0) {
+          const glow = c.createRadialGradient(cx, y + 12, 2, cx, y + 12, 62); glow.addColorStop(0, '#f6c46b3a'); glow.addColorStop(1, '#f6c46b00'); c.fillStyle = glow; c.fillRect(cx - 62, y + 2, 124, 90);
+          rect(c, cx - 3, y - 6, 6, 11, '#a18c60'); rect(c, cx - 6, y + 3, 12, 3, '#c7a264'); rect(c, cx - 2, y - 13, 4, 8, '#ece0b7'); rect(c, cx - 1, y - 17, 2, 5, '#f3bb62');
+        } else {
+          const pc = [['#6e9188', '#456759'], ['#7f8fb0', '#566b8f'], ['#c79a76', '#8d5f47'], ['#8fa774', '#5d7a4e']][n % 4];
+          frame(c, cx - 13, y - 8, 26, 18, '#7d573c', '#c7a264');
+          if (n % 2) { rect(c, cx - 10, y - 5, 20, 12, pc[0]); poly(c, [[cx - 10, y + 7], [cx - 3, y - 1], [cx + 2, y + 4], [cx + 6, y - 2], [cx + 10, y + 7]], pc[1]); rect(c, cx + 3, y - 4, 4, 4, '#f0d58a'); }
+          else { rect(c, cx - 10, y - 5, 20, 12, '#3b3a35'); ellipse(c, cx, y - 1, 4, 5, '#e1c3a2'); rect(c, cx - 6, y + 3, 12, 4, pc[1]); }
+        }
+      }
+    }
+
+    // 넓은 방의 아래쪽 모서리에 놓는 화분. 가구, 미션 물건, 입구와 겹치면 놓지 않아요.
+    _corners(c, r, world) {
+      const x = r.x, y = r.y, w = r.w, h = r.h;
+      if (w < 300 || h < 240 || !['ballroom', 'lounge', 'master', 'guestroom', 'gallery', 'archive', 'security', 'infirmary', 'attic'].includes(r.id)) return;
+      const adjacent = (world.corridors || []).concat(world.rooms.filter(o => o !== r));
+      [x + 34, x + w - 34].forEach((px, k) => {
+        const py = y + h - 28;
+        if ((world.obstacles || []).some(o => o.x < px + 40 && o.x + o.w > px - 40 && o.y < py + 20 && o.y + o.h > py - 70)) return;
+        if ((world.stations || []).some(s => Math.hypot(s.x - px, s.y - py) < 90)) return;
+        if (adjacent.some(a => a.y <= y + h + 4 && a.y + a.h >= y + h - 4 && a.x < px + 30 && a.x + a.w > px - 30)) return;
+        ellipse(c, px + 3, py + 4, 15, 6, '#1a0f1655'); plant(c, px, py, hash(Math.round(px), Math.round(py), 2) % 4 + k);
+      });
+    }
+
     _rug(c, x, y, w, h, shade) {
       const plain = this._rugPlain; this._rugPlain = false;
       rect(c, x + 3, y + 5, w, h, '#24151d55'); frame(c, x, y, w, h, shade, '#c99a6d');
@@ -516,6 +618,7 @@
       const x = r.x, y = r.y, w = r.w, h = r.h, room = r.id;
       if (w < 100 || h < 100) return;
       if (room === 'yard') { this._yardDecor(c, r); return; }
+      this._ambient(c, r);
       this._rugPlain = room === 'ballroom';
       if (['ballroom', 'library', 'lounge', 'security', 'workshop', 'gallery', 'master', 'guestroom', 'archive'].includes(room)) this._rug(c, x + w * .23, y + h * .35, w * .54, h * .39, room === 'library' || room === 'archive' ? '#315158' : room === 'lounge' || room === 'master' ? '#713f45' : '#5a3941');
       if (room === 'gallery') {
@@ -561,6 +664,8 @@
         rect(c, cx - 17, y - 6, 14, 14, '#719b9d'); rect(c, cx + 3, y - 6, 14, 14, '#4f7985');
         rect(c, cx - 1, y - 7, 2, 16, '#e0c28a'); rect(c, cx - 17, y, 34, 2, '#e0c28a');
         rect(c, cx - half - 3, y + 10, half * 2 + 6, 3, '#e0c28a');
+        const shaft = c.createLinearGradient(cx, y + 14, cx, y + 140); shaft.addColorStop(0, '#ffe7a844'); shaft.addColorStop(1, '#ffe7a800');
+        poly(c, [[cx - half + 4, y + 14], [cx + half - 4, y + 14], [cx + half + 36, y + 140], [cx - half + 14, y + 140]], shaft);
         if (['lounge', 'ballroom', 'master', 'guestroom'].includes(room)) {
           poly(c, [[cx - half - 5, y - 11], [cx - half + 2, y - 11], [cx - half + 5, y + 8], [cx - half, y + 13]], '#9d5e58');
           poly(c, [[cx + half + 5, y - 11], [cx + half - 2, y - 11], [cx + half - 5, y + 8], [cx + half, y + 13]], '#9d5e58');
@@ -682,6 +787,12 @@
     }
 
     _obstacle(c, o, seed) {
+      const x = finite(o.x, 0), y = finite(o.y, 0), w = finite(o.w, 30), h = finite(o.h, 30);
+      const sg = c.createLinearGradient(0, y + h, 0, y + h + 16); sg.addColorStop(0, '#1a0f1655'); sg.addColorStop(1, '#1a0f1600'); c.fillStyle = sg; c.fillRect(x + 4, y + h, w, 16);
+      this._obstacleBase(c, o, seed);
+      rect(c, x + 2, y + 1, w - 4, 1, '#fff3cf55'); rect(c, x + 1, y + 2, 1, Math.max(0, h - 6), '#fff3cf2a'); rect(c, x + w - 2, y + 3, 1, Math.max(0, h - 6), '#1a0f1633');
+    }
+    _obstacleBase(c, o, seed) {
       const x = finite(o.x, 0), y = finite(o.y, 0), w = finite(o.w, 30), h = finite(o.h, 30), kind = String(o.kind || 'desk').toLowerCase();
       rect(c, x + 5, y + 8, w, h, '#17332c44');
       if (/piano/.test(kind)) {
@@ -1058,7 +1169,7 @@
       const label = room && (room.name || ROOM_NAMES[room.id]) || (world.floorOf && world.floorOf(me.y) === 2 ? '2층 복도' : '저택 복도');
       const c = this.ctx, w = Math.min(this.width - 28, 145), x = 14, y = 14;
       frame(c, x, y, w, 39, '#193c32e8', '#a994625c'); rect(c, x + 9, y + 10, 3, 17, BRASS); text(c, label, x + 21, y + 15, 12, '#eee1ba', 'left', 800);
-      text(c, ghost ? '영혼 · 자유롭게 이동' : snap.sabotage === 'lights' ? '정전 · 시야가 좁아요' : mafia ? '은밀한 발걸음' : '작은 단서를 찾아요', x + 21, y + 29, 8, '#b2bea0', 'left', 500);
+      text(c, ghost ? '영혼 · 투명한 몸으로 걸어요' : snap.sabotage === 'lights' ? '정전 · 시야가 좁아요' : mafia ? '은밀한 발걸음' : '작은 단서를 찾아요', x + 21, y + 29, 8, '#b2bea0', 'left', 500);
     }
 
     _reactorBorder(now) {

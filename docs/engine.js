@@ -612,8 +612,8 @@
         if (observer.id === victim.id || observer.id === killer.id || !observer.alive || observer.role === 'mafia') return;
         if (visible(observer, killer, room) && visible(observer, victim, room)) {
           // 살인 현장을 직접 본 목격자: 범인을 확신해요. (봇은 회의에서 증언하고 다른 봇들도 그 말을 믿어요.)
-          addSuspicion(observer, killer.id, 100, '살인 현장을 직접 봤어요');
-          observer.ai.witnessOf = killer.id;
+          if (random() < 0.75) { addSuspicion(observer, killer.id, 100, '살인 현장을 직접 봤어요'); observer.ai.witnessOf = killer.id; }
+          else addSuspicion(observer, killer.id, 6, '누군가 쓰러뜨리는 걸 얼핏 본 것 같아요');
         }
       });
       // 경찰 단서: 쓰러진 친구 근처(320 이내)에 있었던 사람은 흔적이 남아요. 범인도, 지나가던 알곡도 포함돼요.
@@ -637,6 +637,7 @@
     }
     function openMeeting(room, reason, time, reporter) {
       aiReview(room, time, reporter);
+      aiConfuse(room);
       room.phase = 'discussion'; room.sabotage = null; room.bodies = [];
       room.meeting = { reason: reason, until: time + C.DISCUSSION_MS, votes: Object.create(null), messages: [], reporter: reporter, heat: Object.create(null) };
       room.shield = null;
@@ -703,8 +704,8 @@
       var destination = World.vents[(index + 1) % World.vents.length];
       room.players.forEach(function (o) {
         if (o.id === p.id || !o.alive || o.role === 'mafia' || !visible(o, p, room)) return;
-        addSuspicion(o, p.id, 100, '벤트로 몰래 이동하는 걸 봤어요');
-        o.ai.alarm = p.id;
+        addSuspicion(o, p.id, 7, '벤트로 몰래 이동하는 걸 봤어요');
+        if (random() < 0.5) o.ai.alarm = p.id;
       });
       p.x = destination.x; p.y = destination.y; p.input = { x: 0, y: 0 };
       p.ventUntil = time + C.VENT_MS; p.ventCount += 1;
@@ -754,15 +755,15 @@
     function move(p, vector, dt) {
       var length = Math.hypot(vector.x, vector.y);
       if (!Number.isFinite(length) || !length) return;
-      var speed = p.alive ? C.SPEED : C.GHOST_SPEED;
+      var speed = C.SPEED; // 영혼도 살아 있을 때처럼 똑같이 걸어요.
       var dx = vector.x / Math.max(1, length) * speed * dt;
       var dy = vector.y / Math.max(1, length) * speed * dt;
       // Substeps prevent crossing a thin wall during a delayed server tick;
       // separate axes make collision slide along furniture instead of sticking.
       var steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 6));
       for (var i = 0; i < steps; i += 1) {
-        if (World.walkable(p.x + dx / steps, p.y, !p.alive)) p.x += dx / steps;
-        if (World.walkable(p.x, p.y + dy / steps, !p.alive)) p.y += dy / steps;
+        if (World.walkable(p.x + dx / steps, p.y)) p.x += dx / steps;
+        if (World.walkable(p.x, p.y + dy / steps)) p.y += dy / steps;
       }
       // Keep authoritative positions finite and inside the mansion even if a
       // stale AI waypoint or unusually large server tick slips through.
@@ -775,7 +776,7 @@
     }
     // 계단을 끝까지 걸어 오르내리면 같은 높이의 반대편 토막으로 이어져요. (잠깐의 재사용 대기가 있어요.)
     function useStairs(p, time) {
-      if (!p.alive || (p.stairUntil || 0) > time) return;
+      if ((p.stairUntil || 0) > time) return;
       var hit = World.stairAt(p.x, p.y);
       if (!hit) return;
       p.x = hit.to.x; p.y = hit.to.y; p.stairUntil = time + 200;
@@ -795,7 +796,6 @@
     function followGoal(p, time, dt) {
       var goal = p.ai.goal;
       if (!goal || distance(p, goal) < 25) { p.ai.checkAt = 0; return; }
-      if (!p.alive) { move(p, { x: goal.x - p.x, y: goal.y - p.y }, dt); return; }
       // Stuck check: if barely moved for ~0.8 s while far from the goal, rebuild the path.
       if (!p.ai.checkAt || !p.ai.checkPos) { p.ai.checkAt = time; p.ai.checkPos = { x: p.x, y: p.y }; }
       else if (time - p.ai.checkAt >= 800) {
@@ -857,7 +857,7 @@
             var seen = ai.lastSeen[q.id];
             if (!seen) return;
             var d = distance(seen, b);
-            if (seen.t >= b.t - 20000 && seen.t <= b.t + 8000 && d <= 320) addSuspicion(p, q.id, seen.t >= b.t - 6000 ? 5 : 3, '시신 근처에서 마지막으로 봤어요');
+            if (seen.t >= b.t - 20000 && seen.t <= b.t + 8000 && d <= 320) { if (random() < 0.75) addSuspicion(p, q.id, seen.t >= b.t - 6000 ? 3 : 2, '시신 근처에서 마지막으로 봤어요'); }
             else if (seen.t >= b.t - 2500 && seen.t <= b.t + 4000 && d > 650) ai.suspicion[q.id] = (ai.suspicion[q.id] || 0) - 4;
           });
         });
@@ -1051,8 +1051,69 @@
       if (verdict === 'mafia') meeting.decoy = target.id;
       return aiPoliceClaim(room, p, target, verdict, time, text);
     }
+    // ===== 가라지 봇의 추가 속임수 =====
+    // 거짓 알리바이 / 거짓 목격담 / 위기의 동료 버리기. 알곡 봇은 자기가 본 것과 맞춰 보지만, 늘 들통나지는 않아요.
+    function aiConfuse(room) {
+      // 회의 직전, 알곡 봇의 기억이 조금 흐려져요. (벤트를 직접 본 확신은 그대로 남아요.)
+      room.players.forEach(function (q) {
+        if (!q.bot || !q.alive || q.role === 'mafia' || !q.ai || !q.ai.suspicion) return;
+        Object.keys(q.ai.suspicion).forEach(function (id) {
+          var v = q.ai.suspicion[id];
+          if (Math.abs(v) >= 50) return;
+          q.ai.suspicion[id] = v * 0.85 + (random() - 0.5) * 3;
+        });
+      });
+    }
+    function aiMafiaDeceive(room, p, time, defending) {
+      var meeting = room.meeting;
+      if (!meeting.lied) meeting.lied = Object.create(null);
+      if ((meeting.lied[p.id] || 0) >= 2) return false;
+      var all = Array.from(room.players.values());
+      var citizens = all.filter(function (q) { return q.alive && q.role !== 'mafia' && q.id !== p.id; });
+      var mates = all.filter(function (q) { return q.alive && q.role === 'mafia' && q.id !== p.id; });
+      if (!citizens.length) return false;
+      var place = p.ai.lastPlace || '저택', roll = random();
+      var hotMate = mates.find(function (q) { return (meeting.heat[q.id] || 0) >= 4; });
+      var tactic = hotMate && roll < 0.5 ? 'sacrifice' : defending ? (roll < 0.7 ? 'alibi' : 'witness') : (roll < 0.3 ? 'alibi' : roll < 0.65 ? 'witness' : null);
+      if (!tactic) return false;
+      var bots = all.filter(function (q) { return q.bot && q.alive && q.role !== 'mafia'; });
+      if (tactic === 'alibi') {
+        var A = citizens[Math.floor(random() * citizens.length)];
+        if (!chat(room, p, '저는 ' + A.name + ' 님이랑 ' + place + ' 쪽에서 같이 미션하고 있었어요. 그렇죠, ' + A.name + ' 님?', time, null)) return false;
+        var seen = A.bot && A.ai.lastSeen && A.ai.lastSeen[p.id];
+        var denies = A.bot && !(seen && time - seen.t < 40000) && random() < 0.6;
+        bots.forEach(function (q) {
+          if (denies) addSuspicion(q, p.id, q.id === A.id ? 8 : 4, '같이 있었다는 말이 거짓이에요');
+          else if ((q.ai.suspicion[p.id] || 0) < 5) addSuspicion(q, p.id, -3, null);
+        });
+        if (denies) chat(room, A, '저는 ' + p.name + ' 님이랑 같이 있지 않았어요. 거짓말하는 것 같아요.', time, null);
+      } else if (tactic === 'witness') {
+        var D = aiDecoy(room);
+        if (!D || D.id === p.id || D.role === 'mafia') return false;
+        var lines = [D.name + ' 님이 ' + place + ' 쪽에서 벤트 근처로 가는 걸 봤어요!', D.name + ' 님이 시신 근처에서 급히 도망가는 걸 봤어요.'];
+        if (!chat(room, p, lines[Math.floor(random() * lines.length)], time, null)) return false;
+        meeting.decoy = D.id;
+        if (!meeting.defended) meeting.defended = Object.create(null);
+        bots.forEach(function (q) {
+          if (q.id === D.id) { addSuspicion(q, p.id, 8, '저를 몰아가서 거짓말이에요'); return; }
+          if ((q.ai.suspicion[p.id] || 0) >= 5) addSuspicion(q, p.id, 2, null);
+          else if (aiScore(room, q, D) <= -3) addSuspicion(q, p.id, 3, '제가 아는 것과 달라요');
+          else addSuspicion(q, D.id, 5, '벤트를 봤다는 말이 있어요');
+        });
+        if (D.bot && !meeting.defended[D.id]) { meeting.defended[D.id] = true; chat(room, D, '저 벤트 근처에도 안 갔어요! ' + p.name + ' 님이 거짓말하는 거예요.', time, null); }
+      } else {
+        if (!chat(room, p, hotMate.name + ' 님 솔직히 좀 수상해 보여요. 저도 그쪽에 투표할 생각이에요.', time, null)) return false;
+        bots.forEach(function (q) {
+          addSuspicion(q, hotMate.id, 3, '같은 편이 의심해요');
+          if ((q.ai.suspicion[p.id] || 0) < 5) addSuspicion(q, p.id, -2, null);
+        });
+      }
+      meeting.lied[p.id] = (meeting.lied[p.id] || 0) + 1;
+      return true;
+    }
     function aiMafiaTalk(room, p, time) {
       var meeting = room.meeting, ai = p.ai;
+      if (aiMafiaDeceive(room, p, time, false)) return;
       var hot = null, hotHeat = 1.5;
       room.players.forEach(function (q) {
         if (!q.alive || q.role === 'mafia' || q.id === p.id) return;
@@ -1079,7 +1140,7 @@
       if (room.phase === 'discussion' && p.alive && !ai.chatted2 && time >= ai.chat2At) {
         ai.chatted2 = true;
         if ((meeting.heat[p.id] || 0) >= 2) {
-          chat(room, p, '저 아니에요! 저는 ' + (ai.lastPlace || '저택') + '에서 미션 중이었어요. 억울해요.', time, null);
+          if (!(p.role === 'mafia' && aiMafiaDeceive(room, p, time, true))) chat(room, p, '저 아니에요! 저는 ' + (ai.lastPlace || '저택') + '에서 미션 중이었어요. 억울해요.', time, null);
         } else if (p.role === 'mafia') {
           var mateHeated = Array.from(room.players.values()).some(function (q) { return q.alive && q.role === 'mafia' && q.id !== p.id && (meeting.heat[q.id] || 0) >= 3; });
           var decoy = mateHeated ? aiDecoy(room) : null;
@@ -1098,7 +1159,7 @@
             p.hintLog.forEach(function (h) { checked[h.target] = true; });
             var fresh = pool.filter(function (q) { return !checked[q.id]; });
             var sus = aiSuspect(room, p);
-            chosen = sus && !checked[sus.id] ? sus : fresh[Math.floor(random() * fresh.length)];
+            chosen = sus && !checked[sus.id] && random() < 0.6 ? sus : fresh[Math.floor(random() * fresh.length)];
           } else {
             var safe = pool.filter(function (q) { return aiScore(room, p, q) <= 0; });
             chosen = random() < 0.25 ? p : (safe.length ? safe : pool)[Math.floor(random() * (safe.length ? safe : pool).length)];
@@ -1107,15 +1168,27 @@
           if (p.job === 'police' && p.hint) {
             var tgt = p.hint.target, tp = room.players.get(tgt);
             if (tp) {
-              if (p.hint.tone === 'warn') addSuspicion(p, tgt, 100, '경찰 조사로 가라지임이 밝혀졌어요');
+              var warn = p.hint.tone === 'warn';
+              if (warn) addSuspicion(p, tgt, 100, '경찰 조사로 가라지임이 밝혀졌어요');
               else p.ai.suspicion[tgt] = Math.min(p.ai.suspicion[tgt] || 0, -50);
-              aiPoliceClaim(room, p, tp, p.hint.tone === 'warn' ? 'mafia' : 'clean', time);
+              // 경찰은 정체가 드러나면 가라지에게 노려져요. 그래서 조사 결과를 항상 알리지 않고, 상황을 보고 말해요.
+              var aliveList = Array.from(room.players.values()).filter(function (q) { return q.alive; });
+              var mafiaLeft = aliveList.filter(function (q) { return q.role === 'mafia'; }).length;
+              var tight = aliveList.length - mafiaLeft <= mafiaLeft * 2 + 1;
+              if (warn && (tight || random() < 0.4)) aiPoliceClaim(room, p, tp, 'mafia', time);
+              else if (warn && random() < 0.6) aiAccuse(room, p, tp, 3, tp.name + ' 님이 계속 마음에 걸려요. 제 느낌인데 투표는 그쪽이 맞는 것 같아요.', time);
+              else if (!warn && random() < 0.15) aiPoliceClaim(room, p, tp, 'clean', time);
             }
           }
         }
         // 가라지 봇은 경찰인 척 거짓 결과를 말하기도 해요.
         if (p.role === 'mafia') aiFakeCop(room, p, time);
         var target = aiSuspect(room, p) || aiCrowd(room, p) || aiDesperate(room, p);
+        if (p.role !== 'mafia' && p.job !== 'police' && !(target && aiScore(room, p, target) >= 20)) {
+          var slip = random();
+          if (slip < 0.15) target = null;
+          else if (slip < 0.30) { var others = Array.from(room.players.values()).filter(function (q) { return q.alive && q.id !== p.id; }); target = others[Math.floor(random() * others.length)] || null; }
+        }
         vote(room, p, target ? target.id : 'skip', null);
       }
     }

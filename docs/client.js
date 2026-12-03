@@ -538,7 +538,7 @@
     if (!box) { box = document.createElement('div'); box.id = 'death-overlay'; box.setAttribute('role', 'alert'); document.body.appendChild(box); }
     const killed = cause !== 'vote';
     box.innerHTML = '<div class="death-card"><span class="death-icon">💀</span><h2>' + (killed ? '당신은 탈락했어요!' : '당신은 추방되었어요!') + '</h2><p>' +
-      (killed ? '가라지에게 당했어요.' : '투표 결과 추방되었어요.') + '<br>이제 영혼이에요. 벽을 통과하며 미션을 계속해 친구들을 도와주세요.</p></div>';
+      (killed ? '가라지에게 당했어요.' : '투표 결과 추방되었어요.') + '<br>이제 영혼이에요. 투명한 몸으로 걸어 다니며 미션을 계속해 친구들을 도와주세요.</p></div>';
     box.className = 'show';
     try { beep('alert'); } catch (_) {}
     clearTimeout(deathTimer);
@@ -682,14 +682,14 @@
     if (blocked) { pred.x = me.x; pred.y = me.y; pred.errSince = 0; }
     else {
       if (moving) {
-        const len = Math.hypot(ix, iy), speed = ghost ? 225 : 195;
+        const len = Math.hypot(ix, iy), speed = 195;
         const dx = ix / len * speed * dt, dy = iy / len * speed * dt;
         const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 6));
         for (let i = 0; i < steps; i += 1) {
-          if (world.walkable(pred.x + dx / steps, pred.y, ghost)) pred.x += dx / steps;
-          if (world.walkable(pred.x, pred.y + dy / steps, ghost)) pred.y += dy / steps;
+          if (world.walkable(pred.x + dx / steps, pred.y)) pred.x += dx / steps;
+          if (world.walkable(pred.x, pred.y + dy / steps)) pred.y += dy / steps;
         }
-        if (!ghost && nowMs >= pred.stairUntil) {
+        if (nowMs >= pred.stairUntil) {
           const hit = world.stairAt(pred.x, pred.y);
           if (hit) { pred.x = hit.to.x; pred.y = hit.to.y; pred.stairUntil = nowMs + 200; pred.holdUntil = nowMs + 600; }
         }
