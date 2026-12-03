@@ -614,8 +614,10 @@
     }
   });
   // Inputs are sent at a steady 30Hz; render-side anticipation masks network quantization.
-  let lastInput = '';
+  let lastInput = '', lastInputAt = 0;
   setInterval(() => {
+    // 미니게임 창이 이미 닫혔는데 상태값만 남아 있으면 이동이 막히므로 풀어줘요.
+    if ((missionOpen || practiceOpen) && !document.querySelector('.mmg')) { missionOpen = false; practiceOpen = false; }
     if (!snapshot || snapshot.phase !== 'playing' || !socket || !socket.connected) return;
     if (snapshot.sabotage && snapshot.me.alive !== false && !missionOpen && !$('common-dialog').open && !mapOpen && (repairButtonHeld || keys.has('e') || keys.has(' ')) && Date.now() - lastRepairUse > 400) {
       const systems = window.MimiWorld.systems;
@@ -631,7 +633,9 @@
       y = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
     }
     const signature = x + ':' + y;
-    if (signature !== lastInput || x || y) { socket.emit('input', { x, y }); lastInput = signature; }
+    // 방향이 바뀔 때만 보내고, 누르고 있는 동안은 0.12초마다 한 번씩만 보내요(서버는 0.9초 안에 입력이 오면 계속 이동시켜요).
+    const sentAt = Date.now();
+    if (signature !== lastInput || ((x || y) && sentAt - lastInputAt >= 120)) { socket.emit('input', { x, y }); lastInput = signature; lastInputAt = sentAt; }
   }, 32);
   renderer = new window.MimiRenderer($('game-canvas'));
   window.addEventListener('resize', () => renderer.resize());
@@ -679,7 +683,32 @@
     }
     drawSnap.me.x = pred.x; drawSnap.me.y = pred.y;
   }
+  // F2 키: 이동 문제 진단 표시 (키 입력, 막힘 상태, 서버/내 위치, FPS)
+  let dbgBox = null, dbgTimer = 0, dbgFrames = 0, dbgLast = performance.now(), dbgFps = 0;
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'F2') return;
+    event.preventDefault();
+    if (dbgBox) { dbgBox.remove(); dbgBox = null; clearInterval(dbgTimer); return; }
+    dbgBox = document.createElement('pre');
+    dbgBox.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;margin:0;padding:8px 10px;background:rgba(0,0,0,.8);color:#9f9;font:12px/1.5 monospace;pointer-events:none;white-space:pre';
+    document.body.appendChild(dbgBox);
+    dbgTimer = setInterval(() => {
+      const t = performance.now(); dbgFps = Math.round(dbgFrames * 1000 / (t - dbgLast)); dbgFrames = 0; dbgLast = t;
+      const s = snapshot, me = s && s.me;
+      dbgBox.textContent = [
+        'mode    : ' + (socket ? (socket.local ? 'OFFLINE' : 'ONLINE') + (socket.connected ? ' connected' : ' DISCONNECTED') : 'no socket'),
+        'phase   : ' + (s ? s.phase : '-') + '  seq ' + (s ? s.seq : '-'),
+        'keys    : [' + [...keys].join(',') + ']',
+        'blocked : mission=' + missionOpen + ' map=' + mapOpen + ' role=' + roleOpen() + ' dialog=' + $('common-dialog').open + ' practice=' + practiceOpen,
+        'server  : ' + (me ? Math.round(me.x) + ', ' + Math.round(me.y) : '-') + (me && me.alive === false ? ' (ghost)' : ''),
+        'predict : ' + Math.round(pred.x) + ', ' + Math.round(pred.y),
+        'focus   : ' + (document.activeElement ? document.activeElement.tagName : '-'),
+        'fps     : ' + dbgFps
+      ].join('\n');
+    }, 200);
+  });
   function frame(time) {
+    dbgFrames += 1;
     if (snapshot && !$('game-screen').classList.contains('hidden')) {
       const dt = Math.min(.06, (time - frameTime) / 1000 || 0);
       const drawSnap = { ...snapshot, me: { ...snapshot.me } };
