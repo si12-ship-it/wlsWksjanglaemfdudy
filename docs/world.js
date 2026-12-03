@@ -131,7 +131,7 @@
   // Repair controls are separate from mission stations, so either role can use
   // them without a particular mission assignment. Both reactor panels are needed.
   var systems = {
-    lights: { x: 1815, y: 175, room: 'electrical', kind: 'lights' },
+    lights: { x: 1815, y: 335, room: 'electrical', kind: 'lights' },
     reactor: [
       { x: 515, y: 755, room: 'boiler', kind: 'reactor' },
       { x: 2130, y: 155, room: 'workshop', kind: 'reactor' }
@@ -196,29 +196,71 @@
   function inRect(x, y, rect) {
     return x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
   }
+  // ---- 빠른 조회용 색인 ----
+  // 방·복도·가구를 40px 칸별로 미리 나눠 두고, 점 하나를 확인할 때 그 칸에 걸친 것만 검사해요.
+  // 결과는 예전의 전체 순회와 똑같아요. (경계 포함, 가구는 반지름만큼 넓혀서 칸에 등록)
+  var IDX = 40;
+  var idxCols = Math.ceil(width / IDX), idxRows = Math.ceil(height / IDX);
+  var floorIdx = null, solidIdx = null;
+  function buildIndex(list, pad) {
+    var cells = new Array(idxCols * idxRows);
+    for (var i = 0; i < list.length; i += 1) {
+      var r = list[i];
+      var c0 = Math.max(0, Math.floor((r.x - pad) / IDX)), c1 = Math.min(idxCols - 1, Math.floor((r.x + r.w + pad) / IDX));
+      var r0 = Math.max(0, Math.floor((r.y - pad) / IDX)), r1 = Math.min(idxRows - 1, Math.floor((r.y + r.h + pad) / IDX));
+      for (var cy = r0; cy <= r1; cy += 1) {
+        for (var cx = c0; cx <= c1; cx += 1) {
+          var k = cy * idxCols + cx;
+          (cells[k] || (cells[k] = [])).push(r);
+        }
+      }
+    }
+    return cells;
+  }
+  function ensureIndex() {
+    if (floorIdx) return;
+    floorIdx = buildIndex(rooms.concat(corridors), 0);
+    solidIdx = buildIndex(solids, playerRadius);
+  }
+  function cellOf(x, y) {
+    var cx = Math.floor(x / IDX), cy = Math.floor(y / IDX);
+    if (!(cx >= 0 && cy >= 0 && cx < idxCols && cy < idxRows)) return -1;
+    return cy * idxCols + cx;
+  }
   function floorAt(x, y) {
-    for (var i = 0; i < rooms.length; i += 1) if (inRect(x, y, rooms[i])) return true;
-    for (var j = 0; j < corridors.length; j += 1) if (inRect(x, y, corridors[j])) return true;
+    if (!floorIdx) ensureIndex();
+    var k = cellOf(x, y);
+    if (k < 0) return false;
+    var list = floorIdx[k];
+    if (!list) return false;
+    for (var i = 0; i < list.length; i += 1) if (inRect(x, y, list[i])) return true;
     return false;
   }
   // Point geometry is also used for line-of-sight. Unlike walkable(), it does
   // not inflate walls by a character radius.
   function pointWalkable(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y) || !floorAt(x, y)) return false;
-    return !solids.some(function (obstacle) { return inRect(x, y, obstacle); });
+    if (!solidIdx) ensureIndex();
+    var list = solidIdx[cellOf(x, y)];
+    if (!list) return true;
+    for (var i = 0; i < list.length; i += 1) if (inRect(x, y, list[i])) return false;
+    return true;
   }
   function walkable(x, y, ghost) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
     if (x < playerRadius || y < playerRadius || x > width - playerRadius || y > height - playerRadius) return false;
     if (ghost) return true;
+    if (!solidIdx) ensureIndex();
     var r = playerRadius;
     var diagonal = r * Math.SQRT1_2;
     var offsets = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [diagonal, diagonal], [diagonal, -diagonal], [-diagonal, diagonal], [-diagonal, -diagonal]];
     for (var i = 0; i < offsets.length; i += 1) {
       if (!floorAt(x + offsets[i][0], y + offsets[i][1])) return false;
     }
-    for (var j = 0; j < solids.length; j += 1) {
-      var o = solids[j];
+    var list = solidIdx[cellOf(x, y)];
+    if (!list) return true;
+    for (var j = 0; j < list.length; j += 1) {
+      var o = list[j];
       var nearX = Math.max(o.x, Math.min(x, o.x + o.w));
       var nearY = Math.max(o.y, Math.min(y, o.y + o.h));
       if ((x - nearX) * (x - nearX) + (y - nearY) * (y - nearY) <= r * r) return false;

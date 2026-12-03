@@ -156,9 +156,26 @@
     }
     return best;
   }
+  // 계단 칸 위에 서 있으면 길찾기를 시작할 수 없어서(계단 칸은 경로 계산에서 제외돼요) 봇이 영영 멈춰요.
+  // 이럴 땐 들어온 쪽 바깥 지점으로 먼저 걸어 나온 뒤 거기서부터 길을 찾아요.
+  function stairExit(x, y) {
+    for (var i = 0; i < World.stairs.length; i += 1) {
+      var ends = [World.stairs[i].low, World.stairs[i].high];
+      for (var j = 0; j < 2; j += 1) {
+        var r = ends[j];
+        if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r.arrive;
+      }
+    }
+    return null;
+  }
   function findPath(from, to) {
     if (!World.walkable(to.x, to.y)) to = World.approachPoint(to, from);
     if (!to) return [];
+    var exit = stairExit(from.x, from.y);
+    if (exit) {
+      var out = { x: exit.x, y: exit.y }, rest = findPath(out, to);
+      return rest.length ? [out].concat(rest) : [];
+    }
     // 다른 층이면 가장 가까운 계단까지 걷고(들어가면 이동), 반대편에서 이어서 걸어요.
     if (World.floorOf(from.y) !== World.floorOf(to.y)) {
       var fromLow = World.floorOf(from.y) === 1, best = null, bestCost = Infinity;
