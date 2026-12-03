@@ -574,7 +574,12 @@
   const keyActions = { e: 'use', ' ': 'use', q: 'kill', r: 'report', v: 'vent', f: 'sabotage', g: 'spoil' };
   document.addEventListener('keydown', event => {
     const key = keyOf(event);
-    if (roleOpen()) { if (['enter', ' ', 'e', 'escape'].includes(key)) { event.preventDefault(); hideRoleIntro(); } return; }
+    if (roleOpen()) {
+      if (['enter', ' ', 'e', 'escape'].includes(key)) { event.preventDefault(); hideRoleIntro(); return; }
+      // 역할 안내창이 떠 있어도 이동 키(WASD/방향키)를 누르면 안내를 닫고 바로 움직여요.
+      if (!moveKeys.includes(key)) return;
+      event.preventDefault(); hideRoleIntro();
+    }
     if (['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName) || missionOpen || practiceOpen || $('common-dialog').open) return;
     if (!snapshot || snapshot.phase !== 'playing') return;
     if (moveKeys.includes(key) || keyActions[key] || key === 'm') event.preventDefault();
