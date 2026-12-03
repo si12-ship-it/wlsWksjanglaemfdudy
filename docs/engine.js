@@ -15,7 +15,7 @@
   'use strict';
 
   var C = Object.freeze({
-    TICK_MS: 70, MIN_PLAYERS: 4, MAX_PLAYERS: 12, MAX_ROOMS: 64,
+    TICK_MS: 40, MIN_PLAYERS: 4, MAX_PLAYERS: 12, MAX_ROOMS: 64,
     MAX_SESSIONS: 2048, MAX_MESSAGES: 48, TASKS: 12, TASK_MIN_MS: 700,
     TASK_MAX_MS: 180000, SPEED: 195, GHOST_SPEED: 225, VISION: 320,
     MAFIA_VISION: 400, LIGHT_VISION: 115, USE_RANGE: 100, REPORT_RANGE: 115, KILL_RANGE: 82,
@@ -326,8 +326,8 @@
         if (!p.alive) return;
         if (p.role === 'mafia') mafia += 1; else citizens += 1;
       });
-      if (!mafia) endGame(room, 'citizen', '마피아가 모두 추방되었어요.');
-      else if (mafia >= citizens) endGame(room, 'mafia', '마피아가 저택을 장악했어요.');
+      if (!mafia) endGame(room, 'citizen', '가라지가 모두 추방되었어요.');
+      else if (mafia >= citizens) endGame(room, 'mafia', '가라지가 저택을 장악했어요.');
       else if (progress(room) >= 1) endGame(room, 'citizen', '모든 미션을 완수했어요!');
     }
     function endGame(room, winner, message) {
@@ -450,7 +450,7 @@
         p.killUntil = time + C.KILL_MS; p.spoilUntil = time + 10000; p.ventUntil = 0; p.attempt = null;
         p.ai = { nextThink: time + 500 + random() * 1800, goal: null, path: [], pathAt: 0, suspicion: Object.create(null), taskUntil: 0, fakeUntil: 0 };
       });
-      // 특수 직업은 시민 팀 안에서만 생겨요. 5명부터 의사, 6명부터 경찰이 함께해요.
+      // 특수 직업은 알곡 팀 안에서만 생겨요. 5명부터 의사, 6명부터 경찰이 함께해요.
       var citizenOrder = order.slice(mafiaCount);
       order.forEach(function (p) { p.job = null; p.pick = null; p.hint = null; p.hintLog = []; p.ventCount = 0; p.nearKills = 0; });
       if (order.length >= 5 && citizenOrder[0]) citizenOrder[0].job = 'doctor';
@@ -490,7 +490,7 @@
         var spoiling = !!p.attempt.spoil;
         p.attempt = null;
         if (spoiling) { if (!applySpoil(room, p, station, time)) tell(p, 'notice', '이 미션은 이미 다시 해야 하는 상태예요.'); return true; }
-        tell(p, 'notice', '가짜 미션 완료! 시민들의 미션 진행도에는 반영되지 않아요.');
+        tell(p, 'notice', '가짜 미션 완료! 알곡들의 미션 진행도에는 반영되지 않아요.');
         if (p.bot && p.spoilUntil <= time && random() < 0.5) spoil(room, p, time, null);
         return true;
       }
@@ -499,8 +499,8 @@
       checkWin(room);
       return true;
     }
-    // 미션 망치기: 마피아가 시민이 끝낸 미션 장소에서 G를 누르면 같은 미니게임이 열려요.
-    // 마피아도 그 미니게임을 직접 완수해야 방해가 적용돼요. (AI 마피아는 가짜 미션을 끝낼 때 바로 적용)
+    // 미션 망치기: 가라지가 알곡이 끝낸 미션 장소에서 G를 누르면 같은 미니게임이 열려요.
+    // 가라지도 그 미니게임을 직접 완수해야 방해가 적용돼요. (AI 가라지는 가짜 미션을 끝낼 때 바로 적용)
     function spoil(room, p, time, session) {
       if (room.phase !== 'playing' || !p.alive || p.role !== 'mafia') return session ? error(session, '지금은 미션을 망칠 수 없어요.') : false;
       if (p.spoilUntil > time) return session ? error(session, '미션 망치기 재사용 시간을 기다려 주세요.') : false;
@@ -508,10 +508,10 @@
         .sort(function (a, b) { return distance(p, a) - distance(p, b); })[0];
       if (!station) return session ? error(session, '미션 장소 가까이 가 주세요.') : false;
       var victims = Array.from(room.players.values()).filter(function (v) { return v.role === 'citizen' && v.done.has(station.id); });
-      if (!victims.length) return session ? error(session, '아직 시민이 끝낸 미션이 아니에요. (완료된 미션에는 표시가 떠요)') : false;
+      if (!victims.length) return session ? error(session, '아직 알곡이 끝낸 미션이 아니에요. (완료된 미션에는 표시가 떠요)') : false;
       if (p.bot) return applySpoil(room, p, station, time);
       p.attempt = { id: station.id, started: time, spoil: true };
-      tell(p, 'notice', '미션을 직접 완수하면 시민들의 진행도를 망칠 수 있어요!');
+      tell(p, 'notice', '미션을 직접 완수하면 알곡들의 진행도를 망칠 수 있어요!');
       tell(p, 'mission', { id: station.id });
       return true;
     }
@@ -526,7 +526,7 @@
       });
       p.spoilUntil = time + C.SPOIL_MS; p.attempt = null;
       tell(p, 'notice', '[' + mission + ']을(를) 망쳐놓았어요! (' + victims.length + '명의 진행도가 사라졌어요)');
-      // 현장을 본 시민은 의심해요.
+      // 현장을 본 알곡은 의심해요.
       room.players.forEach(function (o) {
         if (o.id === p.id || !o.alive || o.role === 'mafia') return;
         if (visible(o, p, room)) o.ai.suspicion[p.id] = (o.ai.suspicion[p.id] || 0) + 4;
@@ -588,14 +588,14 @@
         killer.killUntil = time + C.KILL_MS;
         tell(killer, 'notice', '대상이 보호받고 있었어요! 공격이 막혔어요.');
         tell(victim, 'notice', '누군가 당신을 노렸지만 의사의 보호로 무사했어요!');
-        room.players.forEach(function (d) { if (d.job === 'doctor' && d.alive && d.id !== victim.id) tell(d, 'notice', '당신의 보호가 마피아의 공격을 막아냈어요!'); });
+        room.players.forEach(function (d) { if (d.job === 'doctor' && d.alive && d.id !== victim.id) tell(d, 'notice', '당신의 보호가 가라지의 공격을 막아냈어요!'); });
         return true;
       }
       room.players.forEach(function (observer) {
         if (observer.id === victim.id || observer.id === killer.id || !observer.alive || observer.role === 'mafia') return;
         if (visible(observer, killer, room) && visible(observer, victim, room)) observer.ai.suspicion[killer.id] = (observer.ai.suspicion[killer.id] || 0) + 5;
       });
-      // 경찰 단서: 쓰러진 친구 근처(320 이내)에 있었던 사람은 흔적이 남아요. 범인도, 지나가던 시민도 포함돼요.
+      // 경찰 단서: 쓰러진 친구 근처(320 이내)에 있었던 사람은 흔적이 남아요. 범인도, 지나가던 알곡도 포함돼요.
       room.players.forEach(function (o) { if (o.id !== victim.id && o.alive && distance(o, victim) <= 320) o.nearKills += 1; });
       victim.alive = false; victim.input = { x: 0, y: 0 }; victim.attempt = null;
       victim.ai.goal = null; victim.ai.path = [];
@@ -679,10 +679,10 @@
       p.ventUntil = time + C.VENT_MS; p.ventCount += 1;
       return true;
     }
-    // 경찰 조사: 대상이 마피아인지 아닌지 정확하게 알려줘요. 결과는 조사한 경찰 본인에게만 보여요.
+    // 경찰 조사: 대상이 가라지인지 아닌지 정확하게 알려줘요. 결과는 조사한 경찰 본인에게만 보여요.
     function makeHint(target) {
       var mafia = target.role === 'mafia';
-      return { target: target.id, tone: mafia ? 'warn' : 'calm', text: target.name + ' 님은 ' + (mafia ? '마피아예요!' : '마피아가 아니에요. 시민 편이에요.') };
+      return { target: target.id, tone: mafia ? 'warn' : 'calm', text: target.name + ' 님은 ' + (mafia ? '가라지예요!' : '가라지가 아니에요. 알곡 편이에요.') };
     }
     function ability(room, p, target, session) {
       if (room.phase !== 'voting' || !p.alive || (p.job !== 'doctor' && p.job !== 'police')) return session ? error(session, '지금은 능력을 사용할 수 없어요.') : false;
@@ -792,7 +792,7 @@
       if (candidates[0] && (p.ai.suspicion[candidates[0].id] || 0) >= 3) return candidates[0];
       return null;
     }
-    // 단서가 없는 봇은 흩어져 건너뛰지 않고, 회의마다 정해진 한 명에게 표를 모아요. (마피아 봇은 동료 대신 시민 한 명을 같이 지목)
+    // 단서가 없는 봇은 흩어져 건너뛰지 않고, 회의마다 정해진 한 명에게 표를 모아요. (가라지 봇은 동료 대신 알곡 한 명을 같이 지목)
     function aiCrowd(room, p) {
       var meeting = room.meeting;
       var alive = Array.from(room.players.values()).filter(function (q) { return q.alive; });
@@ -994,6 +994,8 @@
       var connection = { socket: socket, session: null, credit: 100, rateAt: now(), actions: Object.create(null) };
       connections.add(connection);
       function allowed(event) {
+        // 이동 입력은 항상 최신 값 하나만 덮어쓰는 가벼운 처리예요. 12ms 간격 제한 때문에 '멈춤'이나 방향 전환 입력이 버려지면 캐릭터가 계속 미끄러져서 제한하지 않아요.
+        if (event === 'input') return true;
         var time = now();
         connection.credit = Math.min(100, connection.credit + Math.max(0, time - connection.rateAt) * 0.05);
         connection.rateAt = time;

@@ -340,7 +340,7 @@
       const box = this.canvas.getBoundingClientRect ? this.canvas.getBoundingClientRect() : null;
       const w = Math.max(1, Math.round(box && box.width || this.canvas.clientWidth || this.width || 960));
       const h = Math.max(1, Math.round(box && box.height || this.canvas.clientHeight || this.height || 600));
-      this.dpr = clamp(finite(root.devicePixelRatio, 1), 1, 3); this.width = w; this.height = h;
+      this.dpr = clamp(finite(root.devicePixelRatio, 1), 1, 2); this.width = w; this.height = h;
       const pw = Math.round(w * this.dpr), ph = Math.round(h * this.dpr);
       if (this.canvas.width !== pw || this.canvas.height !== ph) { this.canvas.width = pw; this.canvas.height = ph; }
       this.zoom = w < 480 ? 0.875 : w < 760 ? 1 : w < 1100 ? 1.25 : 1.5;
@@ -708,7 +708,7 @@
       const changed = this._meId !== (me && me.id) || this._phase !== phase;
       if (!this._cameraReady || changed || Math.hypot(this.camera.x - target.x, this.camera.y - target.y) > 700 || this.reducedMotion) {
         this.camera.x = target.x; this.camera.y = target.y; this._cameraReady = true;
-      } else { const follow = 1 - Math.exp(-dt / 62); this.camera.x += (target.x - this.camera.x) * follow; this.camera.y += (target.y - this.camera.y) * follow; }
+      } else { const follow = 1 - Math.exp(-dt / 30); this.camera.x += (target.x - this.camera.x) * follow; this.camera.y += (target.y - this.camera.y) * follow; }
       if (changed) this._positions.clear(); this._meId = me && me.id; this._phase = phase;
       const tx = Math.round((this.width / 2 - this.camera.x * this.zoom) * this.dpr) / this.dpr;
       const ty = Math.round((this.height / 2 - this.camera.y * this.zoom) * this.dpr) / this.dpr;
@@ -750,13 +750,8 @@
         const rawK = Math.min(1, Math.max(0, (now - pos.t0) / pos.dur));
         const k = rawK * rawK * (3 - 2 * rawK);
         pos.x = pos.fromX + (pos.toX - pos.fromX) * k; pos.y = pos.fromY + (pos.toY - pos.fromY) * k;
-        // The local player is client-predicted every animation frame, so use a
-        // critically-damped visual follow instead of restarting snapshot interpolation.
-        if (self) {
-          const follow = 1 - Math.exp(-dt / 38);
-          pos.x += (p.x - pos.x) * follow;
-          pos.y += (p.y - pos.y) * follow;
-        }
+        // 내 캐릭터는 client.js가 매 프레임 예측해서 넘겨주므로 보간 없이 그대로 그려요.
+        if (self) { pos.x = p.x; pos.y = p.y; pos.fromX = p.x; pos.fromY = p.y; pos.toX = p.x; pos.toY = p.y; }
         const px = pos.x, py = pos.y;
         const lift = world.stairLift ? world.stairLift(px, py) : 0;
         entities.push({ y: py, draw: () => {
@@ -839,7 +834,7 @@
       }
     }
 
-    // 마피아 전용: 시민이 이미 완료한 미션을 붉은 체크 표시로 알려 줘요.
+    // 가라지 전용: 알곡이 이미 완료한 미션을 붉은 체크 표시로 알려 줘요.
     _spoilMarker(c, s, now, me) {
       const bob = this.reducedMotion ? 0 : Math.round(Math.sin(now / 300 + finite(s.id, 0)) * 2);
       const x = s.x, y = s.y - 58 + bob, near = me && Math.hypot(s.x - me.x, s.y - me.y) < 100;
@@ -976,7 +971,7 @@
       this._floor(c, r, 'lounge', 3); this._rug(c, p.x - 126, p.y - 60, 252, 168, '#6d6456'); this._walls(c, r, { corridors: [], rooms: [r] });
       shelf(c, r.x + 25, r.y + 30, 120, 70, 2); shelf(c, r.x + r.w - 145, r.y + 30, 120, 70, 5);
       plant(c, r.x + 35, r.y + r.h - 32, 1); plant(c, r.x + r.w - 35, r.y + r.h - 32, 4);
-      text(c, 'MIMI MAFIA', p.x, p.y - 145, 27, '#e8d5a5', 'center', 800); text(c, '이 저택에는 비밀이 있어요.', p.x, p.y - 111, 13, '#d1bd91');
+      text(c, '알곡과 가라지', p.x, p.y - 145, 27, '#e8d5a5', 'center', 800); text(c, '이 저택에는 비밀이 있어요.', p.x, p.y - 111, 13, '#d1bd91');
       if (!this._positions.size) animal(c, p.x, p.y + 10, 0, { avatar: true, reduced: true });
     }
 

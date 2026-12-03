@@ -1,5 +1,5 @@
 'use strict';
-/* MIMI MAFIA 서버: docs/ 폴더의 게임 파일을 보여주고, Socket.IO로 실시간 게임을 연결해요. */
+/* 알곡과 가라지 서버: docs/ 폴더의 게임 파일을 보여주고, Socket.IO로 실시간 게임을 연결해요. */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -33,5 +33,5 @@ const server = http.createServer((req, res) => {
 const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000, transports: ['websocket', 'polling'] });
 attach(io);
 
-server.listen(PORT, '0.0.0.0', () => console.log('MIMI MAFIA server listening on port ' + PORT));
+server.listen(PORT, '0.0.0.0', () => console.log('알곡과 가라지 server listening on port ' + PORT));
 process.on('SIGTERM', () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });

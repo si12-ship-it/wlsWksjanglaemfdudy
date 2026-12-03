@@ -76,6 +76,7 @@
   let toastTimer;
   let pendingAction = null;
   let lastPhase = '';
+  let lastUiAt = 0;
   let lobbySignature = '';
   let taskSignature = '';
   let meetingSignature = '';
@@ -94,7 +95,7 @@
   ];
   let tipIndex = 0;
   const JOB_NAMES = { doctor: '의사', police: '경찰' };
-  const roleName = p => p.role === 'mafia' ? '마피아' : JOB_NAMES[p.job] || '시민';
+  const roleName = p => p.role === 'mafia' ? '가라지' : JOB_NAMES[p.job] || '알곡';
   $('nickname').value = storage.get('name', '미미 탐정');
 
   function toast(message) {
@@ -325,11 +326,11 @@
       if (isMafia) {
         const places = window.MimiWorld.stations || [];
         $('task-list').innerHTML = (spoilable.length
-          ? '<p class="task-sub">✔ 시민이 끝낸 미션 · 가까이에서 G로 망치기 (나도 직접 완수해야 해요)</p>' + spoilable.map(id => {
+          ? '<p class="task-sub">✔ 알곡이 끝낸 미션 · 가까이에서 G로 망치기 (나도 직접 완수해야 해요)</p>' + spoilable.map(id => {
             const mission = window.MimiMissions.find(m => m.id === id), st = places.find(s => s.id === id), room = st && window.MimiWorld.roomAt(st.x, st.y);
             return mission ? '<button type="button" class="task-item spoil" data-task-id="' + id + '"><span>' + html(mission.title) + '</span><small>' + html(room ? room.name : '') + '</small></button>' : '';
           }).join('')
-          : '<p class="task-sub">아직 시민이 끝낸 미션이 없어요. 완료된 미션이 생기면 여기와 맵에 표시돼요.</p>');
+          : '<p class="task-sub">아직 알곡이 끝낸 미션이 없어요. 완료된 미션이 생기면 여기와 맵에 표시돼요.</p>');
         $('task-list').querySelectorAll('[data-task-id]').forEach(item => item.addEventListener('click', () => action('spoil')));
       } else {
         const left = tasks.filter(id => !done.includes(id));
@@ -356,10 +357,10 @@
     if (snap.sabotage) $('sabotage-alert').textContent = snap.sabotage === 'lights' ? '정전! 전기실 패널에서 E를 눌러 복구하세요.' : '원자로 위기 · ' + Math.max(0, Math.ceil(snap.sabotageLeft || 0)) + '초 · 보일러실·작업실에서 두 명이 E / 사용 버튼을 꾹 누르세요!';
   }
   const ROLE_INTRO = {
-    mafia: { icon: '🔪', name: '마피아', cls: 'mafia', lines: ['시민들 몰래 한 명씩 탈락시키세요.', 'Q 킬 · V 벤트 · F 방해 · G 미션 망치기를 쓸 수 있어요.', '시민이 끝낸 미션 장소에서 G를 누르면 그 미션을 다시 해야 해요.', '미션은 연기일 뿐! 들키지 마세요.'] },
-    doctor: { icon: '💊', name: '의사', cls: 'doctor', lines: ['당신은 시민 편이에요. 미션을 완수하세요.', '투표 때 한 명을 [살리기]로 보호해요.', '살린 친구는 다음 회의 전까지 마피아가 공격해도 한 번은 죽지 않아요.'] },
-    police: { icon: '🔍', name: '경찰', cls: 'police', lines: ['당신은 시민 편이에요. 미션을 완수하세요.', '투표 때 한 명을 [조사]하면 그 사람이 마피아인지 정확히 알 수 있어요. (한 게임에 2번)', '결과는 나만 볼 수 있어요. 친구들을 설득할 때는 정체가 드러나지 않게 조심하세요.'] },
-    citizen: { icon: '🧑', name: '시민', cls: 'citizen', lines: ['저택의 미션 12개를 완수하세요.', '수상한 친구를 보면 신고하고 투표해요.', '마피아를 모두 찾아내면 승리!'] }
+    mafia: { icon: '🔪', name: '가라지', cls: 'mafia', lines: ['알곡들 몰래 한 명씩 탈락시키세요.', 'Q 킬 · V 벤트 · F 방해 · G 미션 망치기를 쓸 수 있어요.', '알곡이 끝낸 미션 장소에서 G를 누르면 그 미션을 다시 해야 해요.', '미션은 연기일 뿐! 들키지 마세요.'] },
+    doctor: { icon: '💊', name: '의사', cls: 'doctor', lines: ['당신은 알곡 편이에요. 미션을 완수하세요.', '투표 때 한 명을 [살리기]로 보호해요.', '살린 친구는 다음 회의 전까지 가라지가 공격해도 한 번은 죽지 않아요.'] },
+    police: { icon: '🔍', name: '경찰', cls: 'police', lines: ['당신은 알곡 편이에요. 미션을 완수하세요.', '투표 때 한 명을 [조사]하면 그 사람이 가라지인지 정확히 알 수 있어요. (한 게임에 2번)', '결과는 나만 볼 수 있어요. 친구들을 설득할 때는 정체가 드러나지 않게 조심하세요.'] },
+    citizen: { icon: '🧑', name: '알곡', cls: 'citizen', lines: ['저택의 미션 12개를 완수하세요.', '수상한 친구를 보면 신고하고 투표해요.', '가라지를 모두 찾아내면 승리!'] }
   };
   let roleTimer = 0;
   const roleOpen = () => !$('role-overlay').classList.contains('hidden');
@@ -370,7 +371,7 @@
     let left = 10;
     $('role-overlay').innerHTML = '<section class="role-card ' + info.cls + '"><div class="role-small">당신의 역할은</div><div class="role-icon">' + info.icon + '</div><h2 class="role-name">' + info.name + '</h2>' +
       '<ul class="role-lines">' + info.lines.map(l => '<li>' + l + '</li>').join('') + '</ul>' +
-      (mates.length ? '<p class="role-mates">🤝 동료 마피아: <b>' + mates.join(', ') + '</b></p>' : '') +
+      (mates.length ? '<p class="role-mates">🤝 동료 가라지: <b>' + mates.join(', ') + '</b></p>' : '') +
       '<button type="button" class="b role-ok" id="role-ok">확인했어요 <small>(<span id="role-left">' + left + '</span>초)</small></button></section>';
     $('role-overlay').classList.remove('hidden');
     stopInput();
@@ -386,7 +387,7 @@
     const meeting = snap.meeting;
     $('meeting-title').textContent = snap.phase === 'voting' ? '🗳️ 투표 · 누가 수상한가요?' : '💬 긴급회의 · 토론';
     $('meeting-timer').textContent = Math.max(0, Math.ceil(meeting.remaining || 0));
-    $('meeting-reason').textContent = meeting.reason || '저택에 숨은 마피아를 찾아주세요.';
+    $('meeting-reason').textContent = meeting.reason || '저택에 숨은 가라지를 찾아주세요.';
     const votes = meeting.votes || {};
     const voted = votes[snap.me.id];
     const job = snap.me.job || null, alive = snap.me.alive !== false, myPick = snap.me.pick || null, hint = snap.me.hint || null;
@@ -402,11 +403,11 @@
       const toneIcon = { warn: '⚠️', calm: '🍀', unsure: '❔' };
       box.className = 'ability-box ' + job;
       if (job === 'doctor') {
-        box.innerHTML = '<b>💊 의사</b><span>' + (pickedPlayer ? html(pickedPlayer.name) + ' 님을 보호해요. 다음 회의 전까지 마피아의 공격을 한 번 막아줘요.' : '살리고 싶은 친구 아래 [💊 살리기]를 눌러 보호할 사람을 정해요. 안 정해도 투표는 할 수 있어요.') + '</span>';
+        box.innerHTML = '<b>💊 의사</b><span>' + (pickedPlayer ? html(pickedPlayer.name) + ' 님을 보호해요. 다음 회의 전까지 가라지의 공격을 한 번 막아줘요.' : '살리고 싶은 친구 아래 [💊 살리기]를 눌러 보호할 사람을 정해요. 안 정해도 투표는 할 수 있어요.') + '</span>';
       } else {
         const current = pickedPlayer && hint
           ? '<div class="hint-now">' + (toneIcon[hint.tone] || '❔') + ' ' + html(hint.text) + '</div>'
-          : '<div class="hint-now">' + (policeLeft <= 0 ? '조사 기회를 모두 사용했어요. 아래 기록으로 추리하세요.' : snap.phase === 'voting' ? '조사하고 싶은 친구 아래 [조사]를 눌러 마피아인지 확인하세요. (투표만 해도 기회는 줄지 않아요)' : '투표 시간에 [조사]로 한 명을 확인할 수 있어요. 아래는 지난 조사 기록이에요.') + '</div>';
+          : '<div class="hint-now">' + (policeLeft <= 0 ? '조사 기회를 모두 사용했어요. 아래 기록으로 추리하세요.' : snap.phase === 'voting' ? '조사하고 싶은 친구 아래 [조사]를 눌러 가라지인지 확인하세요. (투표만 해도 기회는 줄지 않아요)' : '투표 시간에 [조사]로 한 명을 확인할 수 있어요. 아래는 지난 조사 기록이에요.') + '</div>';
         const past = hintLog.slice().reverse().filter((h, i) => !(i === 0 && pickedPlayer && hint && h.target === hint.target && h.text === hint.text)).slice(0, 5)
           .map(h => '<li>' + (toneIcon[h.tone] || '❔') + ' ' + html(h.text) + '</li>').join('');
         box.innerHTML = '<b>🔍 경찰 · 남은 조사 ' + policeLeft + '/2</b><div class="hint-wrap">' + current + (past ? '<ul class="hint-log"><li class="hint-title">📒 조사 기록</li>' + past + '</ul>' : '') + '</div>';
@@ -443,7 +444,7 @@
   $('skip-vote').onclick = () => castVote('skip');
   function renderEnded(snap) {
     $('end-overlay').classList.remove('hidden');
-    $('winner-title').textContent = snap.winner === 'mafia' ? '마피아의 승리!' : '시민의 승리!';
+    $('winner-title').textContent = snap.winner === 'mafia' ? '가라지의 승리!' : '알곡의 승리!';
     $('winner-desc').textContent = snap.winner === 'mafia' ? '마지막까지 숨겨진 비밀. 다음에는 알아챌 수 있을까요?' : '작은 단서들이 모여, 저택의 비밀을 밝혀냈어요.';
     $('reveal-players').innerHTML = snap.players.map(p => '<div class="reveal-player"><canvas width="120" height="108" data-avatar="' + p.color + '"' + mineAttr(p) + '></canvas><b>' + html(p.name) + '</b><small class="' + (p.role === 'mafia' ? 'mafia' : p.job || '') + '">' + roleName(p) + '</small></div>').join('');
     $('reveal-players').querySelectorAll('[data-avatar]').forEach(c => drawAvatar(c, c.dataset.avatar));
@@ -455,10 +456,14 @@
     const previousPhase = lastPhase;
     snapshot = snap;
     lastPhase = snap.phase;
+    // 회의 채팅창 등에 포커스가 남아 있으면 WASD가 먹히지 않아서, 게임이 시작·재개될 때 포커스를 풀어요.
+    if (snap.phase === 'playing' && previousPhase !== 'playing' && document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur();
     if (snap.phase === 'lobby') {
       $('end-overlay').classList.add('hidden'); $('meeting-overlay').classList.add('hidden'); renderLobby(snap);
     } else {
-      gameUI(snap); renderMeeting(snap);
+      // 게임 중에는 HUD를 초당 10번 정도만 갱신해서 DOM 작업이 움직임을 방해하지 않게 해요.
+      const uiNow = performance.now();
+      if (!(snap.phase === 'playing' && previousPhase === 'playing' && uiNow - lastUiAt < 100)) { lastUiAt = uiNow; gameUI(snap); renderMeeting(snap); }
       if (snap.phase === 'ended' && previousPhase !== 'ended') { hideRoleIntro(); stopInput(); window.MimiGames.close(); missionOpen = false; renderEnded(snap); beep('success'); }
       if (snap.phase === 'ended') {
         const host = snap.host === snap.me.id;
@@ -531,7 +536,7 @@
     if (!box) { box = document.createElement('div'); box.id = 'death-overlay'; box.setAttribute('role', 'alert'); document.body.appendChild(box); }
     const killed = cause !== 'vote';
     box.innerHTML = '<div class="death-card"><span class="death-icon">💀</span><h2>' + (killed ? '당신은 탈락했어요!' : '당신은 추방되었어요!') + '</h2><p>' +
-      (killed ? '마피아에게 당했어요.' : '투표 결과 추방되었어요.') + '<br>이제 영혼이에요. 벽을 통과하며 미션을 계속해 친구들을 도와주세요.</p></div>';
+      (killed ? '가라지에게 당했어요.' : '투표 결과 추방되었어요.') + '<br>이제 영혼이에요. 벽을 통과하며 미션을 계속해 친구들을 도와주세요.</p></div>';
     box.className = 'show';
     try { beep('alert'); } catch (_) {}
     clearTimeout(deathTimer);
@@ -540,7 +545,7 @@
   function action(event) {
     if (!snapshot || snapshot.phase !== 'playing' || missionOpen || roleOpen() || $('common-dialog').open) return;
     if (event === 'sabotage') {
-      dialog('<div class="eyebrow">A LITTLE CHAOS</div><h2 class="dialog-heading">어떤 비밀을 꾸밀까요?</h2><p class="dialog-desc">시민의 시선을 다른 곳으로 돌려보세요.</p><div class="dialog-choice"><button class="btn btn-outline" id="lights-sabotage">정전</button><button class="btn btn-primary" id="reactor-sabotage">원자로 위기</button></div>');
+      dialog('<div class="eyebrow">A LITTLE CHAOS</div><h2 class="dialog-heading">어떤 비밀을 꾸밀까요?</h2><p class="dialog-desc">알곡의 시선을 다른 곳으로 돌려보세요.</p><div class="dialog-choice"><button class="btn btn-outline" id="lights-sabotage">정전</button><button class="btn btn-primary" id="reactor-sabotage">원자로 위기</button></div>');
       $('lights-sabotage').onclick = () => { closeDialog(); emit('sabotage', { type: 'lights' }); };
       $('reactor-sabotage').onclick = () => { closeDialog(); emit('sabotage', { type: 'reactor' }); };
       return;
@@ -630,20 +635,55 @@
   }, 32);
   renderer = new window.MimiRenderer($('game-canvas'));
   window.addEventListener('resize', () => renderer.resize());
+  // 내 캐릭터는 서버 응답을 기다리지 않고 매 프레임 바로 움직여요(서버와 같은 속도·충돌 규칙).
+  // 서버 위치와 크게 어긋날 때만(순간이동, 환풍구, 회의 등) 맞춰 줘서 끊김과 되감김이 없어요.
+  const pred = { x: 0, y: 0, id: null, ready: false, stairUntil: 0, holdUntil: 0, errSince: 0 };
+  function predictSelf(dt, drawSnap) {
+    const me = snapshot.me, world = window.MimiWorld, nowMs = Date.now();
+    if (!pred.ready || pred.id !== me.id) { pred.x = me.x; pred.y = me.y; pred.id = me.id; pred.ready = true; }
+    const blocked = snapshot.phase !== 'playing' || missionOpen || mapOpen || roleOpen() || $('common-dialog').open;
+    const ghost = me.alive === false;
+    let ix = 0, iy = 0;
+    if (!blocked) {
+      ix = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+      iy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+    }
+    const moving = !!(ix || iy);
+    if (blocked) { pred.x = me.x; pred.y = me.y; pred.errSince = 0; }
+    else {
+      if (moving) {
+        const len = Math.hypot(ix, iy), speed = ghost ? 225 : 195;
+        const dx = ix / len * speed * dt, dy = iy / len * speed * dt;
+        const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 6));
+        for (let i = 0; i < steps; i += 1) {
+          if (world.walkable(pred.x + dx / steps, pred.y, ghost)) pred.x += dx / steps;
+          if (world.walkable(pred.x, pred.y + dy / steps, ghost)) pred.y += dy / steps;
+        }
+        if (!ghost && nowMs >= pred.stairUntil) {
+          const hit = world.stairAt(pred.x, pred.y);
+          if (hit) { pred.x = hit.to.x; pred.y = hit.to.y; pred.stairUntil = nowMs + 200; pred.holdUntil = nowMs + 600; }
+        }
+      }
+      if (nowMs >= pred.holdUntil) {
+        const err = Math.hypot(me.x - pred.x, me.y - pred.y);
+        if (err > 120) { pred.x = me.x; pred.y = me.y; pred.errSince = 0; }
+        else if (moving) {
+          if (err > 70) { const k = 1 - Math.exp(-dt / .3); pred.x += (me.x - pred.x) * k; pred.y += (me.y - pred.y) * k; }
+          pred.errSince = 0;
+        } else if (err > 4) {
+          // 멈춘 직후에는 서버가 따라잡을 시간을 주고, 0.4초 넘게 어긋나 있으면 부드럽게 맞춰요.
+          if (!pred.errSince) pred.errSince = nowMs;
+          if (nowMs - pred.errSince > 400) { const k = 1 - Math.exp(-dt / .1); pred.x += (me.x - pred.x) * k; pred.y += (me.y - pred.y) * k; }
+        } else pred.errSince = 0;
+      }
+    }
+    drawSnap.me.x = pred.x; drawSnap.me.y = pred.y;
+  }
   function frame(time) {
     if (snapshot && !$('game-screen').classList.contains('hidden')) {
       const dt = Math.min(.06, (time - frameTime) / 1000 || 0);
       const drawSnap = { ...snapshot, me: { ...snapshot.me } };
-      // Predict one snapshot interval at most; the server remains the referee.
-      if (snapshot.phase === 'playing' && !missionOpen && !mapOpen && !roleOpen() && !$('common-dialog').open) {
-        const x = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
-        const y = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
-        const norm = Math.hypot(x, y) || 1;
-        const lead = Math.min(.055, Math.max(0, (Date.now() - (snapshot.time || Date.now())) / 1000));
-        const px = drawSnap.me.x + x / norm * 195 * lead;
-        const py = drawSnap.me.y + y / norm * 195 * lead;
-        if (window.MimiWorld.walkable(px, py, snapshot.me.alive === false)) { drawSnap.me.x = px; drawSnap.me.y = py; }
-      }
+      predictSelf(dt, drawSnap);
       renderer.draw(drawSnap, { map: mapOpen, dt });
     }
     frameTime = time; requestAnimationFrame(frame);
