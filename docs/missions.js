@@ -49,7 +49,7 @@
     ['의무실 촬영판 맞추기', 'xray', '옛날 진료용 촬영판의 위치를 맞추기', '🩻'],
     ['열매 수확', 'fruittree', '과일나무를 찾아 익은 열매만 따기', '🍎'],
     ['온도계 보정', 'geiger', '오래된 온도계의 눈금을 정확히 보정하기', '📟'],
-    ['온실 수도관 수리', 'pipeleak', '새는 온실 수도관을 패치로 수리하기', '💧'],
+    ['마당 수도관 수리', 'pipeleak', '새는 마당 수도관을 패치로 수리하기', '💧'],
     ['분리수거', 'trash', '쓰레기통을 찾아 분리수거하기', '🗑️'],
     ['식탁 닦기', 'stains', '얼룩진 식탁을 찾아 닦기', '🧽'],
     ['커피 내리기', 'coffee', '커피머신을 찾아 커피 내리기', '☕'],
@@ -57,7 +57,9 @@
   ];
   // 2층으로 옮겨진 미션 (world.js의 upstairs와 같은 id)
   var upstairs = { 44: 'gallery', 45: 'gallery', 46: 'guestroom', 47: 'archive', 22: 'master', 33: 'master', 21: 'attic', 11: 'archive' };
+  // 마당으로 옮겨진 미션 (world.js의 yardStations와 같은 id)
+  var yardMissions = { 19: 1, 41: 1, 13: 1, 43: 1, 36: 1 };
   return entries.map(function (entry, id) {
-    return { id: id, title: entry[0], room: upstairs[id] || rooms[id % rooms.length], kind: entry[1], description: entry[2], icon: entry[3] };
+    return { id: id, title: entry[0], room: yardMissions[id] ? 'yard' : (upstairs[id] || rooms[id % rooms.length]), kind: entry[1], description: entry[2], icon: entry[3] };
   });
 }));

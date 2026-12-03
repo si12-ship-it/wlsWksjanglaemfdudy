@@ -10,7 +10,7 @@
   const CREAM = '#f4efdc';
   const BRASS = '#c7a264';
   const FONT = '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
-  const ROOM_NAMES = { ballroom: '무도회장', library: '서재', lounge: '응접실', security: '경비실', electrical: '전기실', storage: '창고', greenhouse: '온실', infirmary: '의무실', garden: '정원', boiler: '보일러실', workshop: '작업실' };
+  const ROOM_NAMES = { ballroom: '무도회장', library: '서재', lounge: '응접실', security: '경비실', electrical: '전기실', storage: '창고', greenhouse: '온실', infirmary: '의무실', garden: '정원', boiler: '보일러실', workshop: '작업실', yard: '마당' };
   const STONE = ['#d3c2a5', '#b6a184', '#e2d2b6', '#a78f76'];
   const PROP_TYPES = ['books', 'telescope', 'tea', 'safe', 'fuses', 'crates', 'plant', 'microscope', 'fountain', 'boiler', 'tools', 'gramophone', 'clock', 'typewriter', 'radio', 'gears', 'bottles', 'flowers', 'medical', 'statue', 'pump', 'sewing', 'chess', 'painting', 'scroll', 'globe', 'candles', 'keys', 'wires', 'jars', 'seedlings', 'scales', 'sundial', 'pipes', 'workbench', 'piano', 'music', 'ledger', 'camera', 'generator', 'luggage', 'butterfly', 'vials', 'birdbath', 'valve', 'jewels', 'mirror', 'phonograph'];
   const EMPTY_WORLD = { width: 2400, height: 1700, rooms: [], corridors: [], obstacles: [], stations: [], vents: [], spawn: { x: 1200, y: 850 }, meeting: { x: 1200, y: 850 } };
@@ -459,6 +459,7 @@
 
     _floor(c, r, room, seed) {
       const x = finite(r.x, 0), y = finite(r.y, 0), w = finite(r.w, 0), h = finite(r.h, 0);
+      if (room === 'yard') { this._yardFloor(c, x, y, w, h); return; }
       c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
       const carpet = room === 'hall';
       const stone = !carpet;
@@ -498,26 +499,26 @@
     }
 
     _rug(c, x, y, w, h, shade) {
+      const plain = this._rugPlain; this._rugPlain = false;
       rect(c, x + 3, y + 5, w, h, '#24151d55'); frame(c, x, y, w, h, shade, '#c99a6d');
       c.strokeStyle = '#e5c995'; c.lineWidth = 2; c.strokeRect(x + 6, y + 6, w - 12, h - 12);
       c.strokeStyle = '#e5c99577'; c.lineWidth = 1; c.strokeRect(x + 11, y + 11, w - 22, h - 22);
       for (let xx = x + 8; xx < x + w; xx += 8) { rect(c, xx, y - 3, 2, 3, '#d4b77f'); rect(c, xx, y + h, 2, 3, '#d4b77f'); }
+      for (const sx of [x + 18, x + w - 18]) for (const sy of [y + 18, y + h - 18]) poly(c, [[sx, sy - 5], [sx + 5, sy], [sx, sy + 5], [sx - 5, sy]], '#ecd6a899');
+      if (plain) return;
       const cx = x + w / 2, cy = y + h / 2;
       poly(c, [[cx, cy - h * .3], [cx + w * .27, cy], [cx, cy + h * .3], [cx - w * .27, cy]], '#e5c99566');
       poly(c, [[cx, cy - h * .2], [cx + w * .18, cy], [cx, cy + h * .2], [cx - w * .18, cy]], shade);
-      for (const sx of [x + 18, x + w - 18]) for (const sy of [y + 18, y + h - 18]) poly(c, [[sx, sy - 5], [sx + 5, sy], [sx, sy + 5], [sx - 5, sy]], '#ecd6a899');
       star(c, cx, cy, '#ecd6a8', 3);
     }
 
     _roomDecor(c, r, i) {
       const x = r.x, y = r.y, w = r.w, h = r.h, room = r.id;
       if (w < 100 || h < 100) return;
+      if (room === 'yard') { this._yardDecor(c, r); return; }
+      this._rugPlain = room === 'ballroom';
       if (['ballroom', 'library', 'lounge', 'security', 'workshop', 'gallery', 'master', 'guestroom', 'archive'].includes(room)) this._rug(c, x + w * .23, y + h * .35, w * .54, h * .39, room === 'library' || room === 'archive' ? '#315158' : room === 'lounge' || room === 'master' ? '#713f45' : '#5a3941');
-      if (room === 'ballroom') {
-        const cx = x + w / 2, cy = y + h * .55; ellipse(c, cx, cy, Math.min(w, h) * .19, Math.min(w, h) * .19, '#d5b97828');
-        for (let a = 0; a < 8; a++) { const angle = a * Math.PI / 4; star(c, cx + Math.cos(angle) * 42, cy + Math.sin(angle) * 42, '#d5bd8b', 2); }
-      }
-      if (room === 'ballroom' || room === 'gallery') {
+      if (room === 'gallery') {
         const cx = x + w / 2, cy = y + h / 2, radius = Math.min(w, h) * .16;
         c.strokeStyle = '#e1bf8266'; c.lineWidth = 3; c.beginPath(); c.ellipse(cx, cy, radius * 1.4, radius, 0, 0, Math.PI * 2); c.stroke();
         c.strokeStyle = '#f0d9a066'; c.lineWidth = 1; c.beginPath(); c.ellipse(cx, cy, radius * 1.22, radius * .86, 0, 0, Math.PI * 2); c.stroke();
@@ -542,7 +543,7 @@
 
     _windows(c, r, world) {
       const x = r.x, y = r.y, w = r.w, room = r.id;
-      if (w < 180 || ['library', 'storage', 'garden', 'boiler', 'electrical'].includes(room)) return;
+      if (w < 180 || ['library', 'storage', 'garden', 'boiler', 'electrical', 'yard'].includes(room)) return;
       const count = Math.max(1, Math.min(3, Math.floor(w / 230)));
       const adjacent = (world.corridors || []).concat(world.rooms.filter(other => other !== r));
       for (let k = 0; k < count; k++) {
@@ -587,6 +588,7 @@
         let start = edge.a;
         const wall = (a, b) => {
           if (b <= a) return;
+          if (r.outdoor) { this._fence(c, horizontal, edge.pos, a, b); return; }
           if (horizontal) {
             rect(c, a + 4, edge.pos + 5, b - a, 12, '#21151d66'); rect(c, a, edge.pos - 10, b - a, 21, '#432a35'); rect(c, a, edge.pos - 10, b - a, 4, '#a75f51'); rect(c, a, edge.pos - 6, b - a, 2, '#d0a06f'); rect(c, a, edge.pos + 5, b - a, 5, '#301d29'); rect(c, a, edge.pos + 9, b - a, 2, '#e0bc82');
             for (let xx = a + 18; xx < b - 8; xx += 38) { rect(c, xx, edge.pos - 1, 22, 1, '#d49a7455'); rect(c, xx, edge.pos, 1, 4, '#d49a7455'); }
@@ -594,8 +596,77 @@
             rect(c, edge.pos + 5, a + 5, 12, b - a, '#21151d66'); rect(c, edge.pos - 10, a, 21, b - a, '#432a35'); rect(c, edge.pos - 10, a, 4, b - a, '#a75f51'); rect(c, edge.pos - 6, a, 2, b - a, '#d0a06f'); rect(c, edge.pos + 5, a, 5, b - a, '#301d29'); rect(c, edge.pos + 9, a, 2, b - a, '#e0bc82');
           }
         };
-        merged.forEach(g => { wall(start, g[0]); this._door(c, horizontal, edge.pos, g[0], g[1]); start = g[1]; }); wall(start, edge.b);
+        merged.forEach(g => { wall(start, g[0]); if (r.outdoor) this._gate(c, horizontal, edge.pos, g[0], g[1]); else this._door(c, horizontal, edge.pos, g[0], g[1]); start = g[1]; }); wall(start, edge.b);
       });
+    }
+
+
+    // ---- 마당 (바깥): 잔디 · 돌길 · 울타리 ----
+    _yardFloor(c, x, y, w, h) {
+      c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+      rect(c, x, y, w, h, '#5b7a4a');
+      for (let yy = 0; yy < h; yy += 24) for (let xx = 0; xx < w; xx += 24) {
+        const n = hash(Math.floor((x + xx) / 24), Math.floor((y + yy) / 24), 71);
+        rect(c, x + xx, y + yy, 24, 24, ['#5f7f4d', '#587847', '#668556', '#5b7a4a'][n % 4]);
+        if (n % 5 === 0) { rect(c, x + xx + 6, y + yy + 15, 2, 5, '#7c9b64'); rect(c, x + xx + 9, y + yy + 12, 2, 8, '#7c9b64'); rect(c, x + xx + 12, y + yy + 16, 2, 4, '#7c9b64'); }
+        if (n % 23 === 0) { rect(c, x + xx + 14, y + yy + 6, 3, 3, '#e6d98f'); rect(c, x + xx + 15, y + yy + 5, 1, 5, '#f4efdc'); }
+        if (n % 31 === 1) { rect(c, x + xx + 5, y + yy + 7, 3, 3, '#d99b9e'); rect(c, x + xx + 6, y + yy + 6, 1, 5, '#f1c7c4'); }
+      }
+      // 돌길: 두 개의 문에서 중앙 분수 광장으로 이어져요.
+      const stone = (sx, sy, sw, sh) => {
+        rect(c, sx, sy, sw, sh, '#7d6c55');
+        for (let yy = 0; yy < sh; yy += 20) for (let xx = 0; xx < sw; xx += 24) {
+          const n = hash(Math.floor((sx + xx) / 24), Math.floor((sy + yy) / 20), 72), off = (Math.floor(yy / 20) % 2) * 12;
+          rect(c, sx + xx + 1 - off % 12 * 0, sy + yy + 1, Math.min(22, sw - xx - 1), Math.min(18, sh - yy - 1), ['#cdbd9f', '#bfae91', '#d6c7aa', '#c4b396'][n % 4]);
+        }
+      };
+      stone(x, 700, 295, 100); stone(x, 1260, 295, 100); stone(2575, 700, 100, 660);
+      c.fillStyle = '#7d6c55'; c.beginPath(); c.ellipse(2625, 995, 110, 96, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#cbbb9d'; c.beginPath(); c.ellipse(2625, 995, 104, 90, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#a18e72'; c.lineWidth = 2;
+      for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; c.beginPath(); c.moveTo(2625 + Math.cos(a) * 42, 995 + Math.sin(a) * 36); c.lineTo(2625 + Math.cos(a) * 104, 995 + Math.sin(a) * 90); c.stroke(); }
+      c.beginPath(); c.ellipse(2625, 995, 74, 63, 0, 0, Math.PI * 2); c.stroke();
+      c.restore();
+    }
+
+    _yardDecor(c, r) {
+      const x = r.x, y = r.y, w = r.w;
+      // 북쪽 산울타리
+      for (let xx = x + 16; xx < x + w - 24; xx += 30) {
+        const n = hash(xx, y, 73);
+        ellipse(c, xx + 15, y + 30, 17, 15, '#35542f'); ellipse(c, xx + 15, y + 26, 15, 13, ['#4d7040', '#56794a', '#487042'][n % 3]);
+        rect(c, xx + 8, y + 20, 4, 3, '#76a064'); rect(c, xx + 18, y + 25, 4, 3, '#76a064');
+      }
+      // 꽃밭
+      [[x + 60, y + 150], [x + w - 130, y + 150], [x + 40, y + 880], [x + w - 120, y + 960]].forEach((p, k) => {
+        frame(c, p[0], p[1], 80, 38, '#6b4a34', '#3e2c22'); rect(c, p[0] + 3, p[1] + 3, 74, 10, '#4a3427');
+        for (let j = 0; j < 5; j++) { const px = p[0] + 10 + j * 15; rect(c, px, p[1] - 6, 2, 12, '#4f7a42'); ellipse(c, px + 1, p[1] - 8, 4, 4, ['#d99b9e', '#e6c46f', '#b398c4', '#f0e4c6', '#e8ac85'][(j + k) % 5]); }
+      });
+      // 정원등: 밤(정전)에도 은은하게 밝혀 줘요.
+      [[2400, 680], [2400, 1240], [2860, 420], [2860, 1400], [2625, 640]].forEach(p => {
+        this._lights.push({ x: p[0], y: p[1] - 10, radius: 110 });
+        const glow = c.createRadialGradient(p[0], p[1] - 10, 4, p[0], p[1] - 10, 90); glow.addColorStop(0, '#f6c46b35'); glow.addColorStop(1, '#f6c46b00'); c.fillStyle = glow; c.fillRect(p[0] - 90, p[1] - 100, 180, 180);
+        ellipse(c, p[0] + 2, p[1] + 5, 9, 3, '#1f2f1c66'); rect(c, p[0] - 2, p[1] - 22, 4, 26, '#3b3a35'); frame(c, p[0] - 8, p[1] - 38, 16, 18, '#e2bb71', '#4b4a3a'); rect(c, p[0] - 4, p[1] - 34, 8, 11, '#f6e2a6');
+      });
+      // 바닥에 놓인 디딤돌과 작은 돌멩이
+      for (let k = 0; k < 18; k++) { const sx = x + 30 + hash(k, 5, 74) % (w - 60), sy = y + 90 + hash(k, 6, 74) % 940; if (sx > 2550 && sx < 2700 && sy > 690) continue; ellipse(c, sx, sy, 6, 3, '#8e8a78'); ellipse(c, sx, sy - 1, 5, 2, '#b3ae98'); }
+    }
+
+    _fence(c, horizontal, pos, a, b) {
+      if (b <= a) return;
+      if (horizontal) {
+        rect(c, a + 3, pos + 6, b - a, 6, '#22301f55'); rect(c, a, pos - 10, b - a, 4, '#a98558'); rect(c, a, pos - 1, b - a, 4, '#a98558'); rect(c, a, pos - 10, b - a, 1, '#d6b985'); rect(c, a, pos - 1, b - a, 1, '#d6b985');
+        for (let xx = a; xx < b; xx += 28) { rect(c, xx, pos - 16, 6, 28, '#7a5a3a'); rect(c, xx, pos - 16, 6, 3, '#c9a56f'); rect(c, xx + 4, pos - 13, 2, 25, '#5b4129'); }
+      } else {
+        rect(c, pos + 6, a + 3, 6, b - a, '#22301f55'); rect(c, pos - 8, a, 5, b - a, '#a98558'); rect(c, pos + 2, a, 5, b - a, '#a98558'); rect(c, pos - 8, a, 1, b - a, '#d6b985');
+        for (let yy = a; yy < b; yy += 28) { rect(c, pos - 11, yy, 22, 6, '#7a5a3a'); rect(c, pos - 11, yy, 22, 2, '#c9a56f'); rect(c, pos - 11, yy + 4, 22, 2, '#5b4129'); }
+      }
+    }
+
+    _gate(c, horizontal, pos, a, b) {
+      // 열려 있는 대문: 양옆 기둥과 아치. 지나다니는 길은 비워 둬요.
+      const pillar = (px, py) => { rect(c, px - 9, py - 18, 18, 34, '#8f8a78'); rect(c, px - 9, py - 18, 18, 4, '#c8c2aa'); rect(c, px - 6, py - 14, 12, 28, '#a8a38e'); rect(c, px - 3, py - 26, 6, 9, '#e2bb71'); };
+      if (horizontal) { pillar(a, pos); pillar(b, pos); } else { pillar(pos, a); pillar(pos, b); }
     }
 
     _door(c, horizontal, pos, a, b) {
@@ -652,8 +723,21 @@
     _meeting(c, point) {
       if (!point) return;
       const x = point.x, y = point.y;
-      ellipse(c, x + 4, y + 7, 34, 18, '#18322b44'); ellipse(c, x, y + 1, 31, 17, '#3b4c3e'); ellipse(c, x, y - 2, 31, 17, '#c0a270'); ellipse(c, x, y - 4, 26, 13, '#a28254');
-      frame(c, x - 15, y - 18, 30, 23, '#566b58', '#213c35'); frame(c, x - 10, y - 26, 20, 20, '#bf6d58', '#613d34'); rect(c, x - 7, y - 23, 14, 3, '#e5a07b'); rect(c, x - 3, y - 18, 6, 6, '#f6d4a2'); text(c, '!', x, y - 15, 12, '#f8e5bb', 'center', 900);
+      // 긴급 종: 받침대 위에 놓인 황동 종이에요. 가까이 가서 E를 누르면 울려요.
+      ellipse(c, x, y + 8, 46, 22, '#f6c46b1c'); ellipse(c, x, y + 8, 34, 16, '#f6c46b24');
+      ellipse(c, x + 3, y + 11, 30, 11, '#18322b66');
+      frame(c, x - 22, y - 2, 44, 13, '#6b4a34', '#3e2c22'); rect(c, x - 19, y, 38, 3, '#9a7249'); rect(c, x - 19, y + 6, 38, 2, '#4d3526');
+      // 종 몸통
+      c.fillStyle = '#5b4222'; c.beginPath(); c.moveTo(x - 25, y - 3); c.quadraticCurveTo(x - 22, y - 26, x - 14, y - 38); c.quadraticCurveTo(x, y - 52, x + 14, y - 38); c.quadraticCurveTo(x + 22, y - 26, x + 25, y - 3); c.closePath(); c.fill();
+      c.fillStyle = '#d6b25e'; c.beginPath(); c.moveTo(x - 22, y - 5); c.quadraticCurveTo(x - 19, y - 26, x - 12, y - 36); c.quadraticCurveTo(x, y - 48, x + 12, y - 36); c.quadraticCurveTo(x + 19, y - 26, x + 22, y - 5); c.closePath(); c.fill();
+      c.fillStyle = '#a8843f'; c.beginPath(); c.moveTo(x + 6, y - 44); c.quadraticCurveTo(x + 16, y - 36, x + 19, y - 26); c.quadraticCurveTo(x + 22, y - 14, x + 22, y - 5); c.lineTo(x + 12, y - 5); c.quadraticCurveTo(x + 12, y - 22, x + 6, y - 44); c.closePath(); c.fill();
+      c.fillStyle = '#f3dc96'; c.beginPath(); c.moveTo(x - 10, y - 38); c.quadraticCurveTo(x - 15, y - 28, x - 16, y - 10); c.lineTo(x - 12, y - 10); c.quadraticCurveTo(x - 11, y - 28, x - 6, y - 39); c.closePath(); c.fill();
+      // 입구 테두리와 추
+      ellipse(c, x, y - 4, 26, 6, '#5b4222'); ellipse(c, x, y - 4, 24, 5, '#b8923f'); ellipse(c, x, y - 3, 17, 3, '#3a2a14');
+      ellipse(c, x, y + 1, 5, 5, '#8d6a30'); ellipse(c, x - 1, y, 2, 2, '#e2c27a');
+      // 꼭대기 고리와 긴급 표시
+      rect(c, x - 4, y - 56, 8, 8, '#5b4222'); rect(c, x - 2, y - 55, 4, 6, '#c7a264');
+      ellipse(c, x, y - 28, 6, 7, '#5b2a24'); ellipse(c, x, y - 28, 5, 6, '#c0463c'); rect(c, x - 1, y - 33, 2, 6, '#f6e2a6'); rect(c, x - 1, y - 25, 2, 2, '#f6e2a6');
     }
 
     _pending(snap) {
