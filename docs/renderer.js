@@ -340,11 +340,12 @@
       const box = this.canvas.getBoundingClientRect ? this.canvas.getBoundingClientRect() : null;
       const w = Math.max(1, Math.round(box && box.width || this.canvas.clientWidth || this.width || 960));
       const h = Math.max(1, Math.round(box && box.height || this.canvas.clientHeight || this.height || 600));
-      this.dpr = clamp(finite(root.devicePixelRatio, 1), 1, 2); this.width = w; this.height = h;
+      this.dpr = clamp(finite(root.devicePixelRatio, 1), 1, this._dprCap || 2); this.width = w; this.height = h;
       const pw = Math.round(w * this.dpr), ph = Math.round(h * this.dpr);
       if (this.canvas.width !== pw || this.canvas.height !== ph) { this.canvas.width = pw; this.canvas.height = ph; }
       this.zoom = w < 480 ? 0.875 : w < 760 ? 1 : w < 1100 ? 1.25 : 1.5;
-      if (this._dark && (this._dark.width !== pw || this._dark.height !== ph)) { this._dark.width = pw; this._dark.height = ph; }
+      const dw = Math.max(1, Math.ceil(pw / 2)), dh = Math.max(1, Math.ceil(ph / 2));
+      if (this._dark && (this._dark.width !== dw || this._dark.height !== dh)) { this._dark.width = dw; this._dark.height = dh; }
       if (this.ctx) this.ctx.imageSmoothingEnabled = false;
     }
 
@@ -701,6 +702,15 @@
       const c = this._screenContext(), world = this._worldData(); this._cacheWorld(world);
       const now = root.performance && root.performance.now ? root.performance.now() : Date.now();
       const dt = clamp(now - (this._lastFrame || now), 0, 100); this._lastFrame = now;
+      // 프레임이 계속 느리면(평균 24ms 초과) 해상도를 한 단계씩 낮춰서 부드러움을 우선해요.
+      this._warm = (this._warm || 0) + 1;
+      if (this._warm > 120) {
+        this._ft = (this._ft || 0) + dt; this._fn = (this._fn || 0) + 1;
+        if (this._fn >= 90) {
+          const avg = this._ft / this._fn; this._ft = 0; this._fn = 0;
+          if (avg > 24 && this.dpr > 1) { this._dprCap = this.dpr > 1.5 ? 1.5 : 1; this._warm = 0; this.resize(); }
+        }
+      }
       const state = snap && typeof snap === 'object' ? snap : {};
       const me = state.me || (state.players || [])[0] || null;
       const target = me && Number.isFinite(me.x) && Number.isFinite(me.y) ? me : (world.spawn || EMPTY_WORLD.spawn);
@@ -715,7 +725,13 @@
       this._screenOffset = { x: tx, y: ty };
       rect(c, 0, 0, this.width, this.height, '#142d2b');
       c.save(); c.translate(tx, ty); c.scale(this.zoom, this.zoom);
-      if (this._base) c.drawImage(this._base, 0, 0);
+      if (this._base) {
+        // 보이는 부분만 그려요. (2400x3500 전체 그림을 매 프레임 통째로 그리지 않아요.)
+        const z = this.zoom, b = this._base;
+        const sx = Math.max(0, Math.floor(-tx / z) - 2), sy = Math.max(0, Math.floor(-ty / z) - 2);
+        const ex = Math.min(b.width, Math.ceil((this.width - tx) / z) + 2), ey = Math.min(b.height, Math.ceil((this.height - ty) / z) + 2);
+        if (ex > sx && ey > sy) c.drawImage(b, sx, sy, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy);
+      }
       if (!world.rooms.length) this._emptyScene(c, target);
       const pending = this._pending(state), playing = ['playing', 'discussion', 'voting'].includes(phase);
       const ghost = !!(me && me.alive === false), mafia = !!(me && me.role === 'mafia');
@@ -852,7 +868,7 @@
     _darkness(me, radius, state) {
       if (!me || !Number.isFinite(radius) || !this._dark) return;
       const d = this._dark.getContext('2d'); if (!d) return;
-      d.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); d.clearRect(0, 0, this.width, this.height); d.globalCompositeOperation = 'source-over';
+      d.setTransform(this.dpr / 2, 0, 0, this.dpr / 2, 0, 0); d.clearRect(0, 0, this.width, this.height); d.globalCompositeOperation = 'source-over';
       rect(d, 0, 0, this.width, this.height, state.sabotage === 'lights' ? '#061311f5' : '#071c19e8');
       const p = this.worldToScreen(me.x, me.y - 12), range = radius * this.zoom;
       d.globalCompositeOperation = 'destination-out';
@@ -865,7 +881,7 @@
         const g = d.createRadialGradient(light.x, light.y, 0, light.x, light.y, r); g.addColorStop(0, '#00000030'); g.addColorStop(1, '#00000000'); d.fillStyle = g; d.fillRect(light.x - r, light.y - r, r * 2, r * 2);
       });
       d.globalCompositeOperation = 'source-over';
-      const c = this._screenContext(); c.drawImage(this._dark, 0, 0, this.width, this.height);
+      const c = this._screenContext(); c.imageSmoothingEnabled = true; c.drawImage(this._dark, 0, 0, this.width, this.height); c.imageSmoothingEnabled = false;
     }
 
     _viaStairs(me, s) {
