@@ -379,6 +379,8 @@
     clearInterval(roleTimer);
     roleTimer = setInterval(() => { left -= 1; const el = $('role-left'); if (el) el.textContent = left; if (left <= 0) hideRoleIntro(); }, 1000);
   }
+  // 안내창 아무 곳이나 눌러도 닫혀요 (터치 화면에서 바로 이동 버튼을 쓸 수 있게).
+  $('role-overlay').addEventListener('pointerdown', () => { if (roleOpen()) hideRoleIntro(); });
   function castVote(target) { emit('vote', { target }); }
   function renderMeeting(snap) {
     const active = snap.phase === 'discussion' || snap.phase === 'voting';
@@ -417,9 +419,9 @@
     if (signature !== meetingSignature) {
       meetingSignature = signature;
       const blocked = p => snap.phase !== 'voting' || !alive || p.alive === false || !!voted;
-      const abilityLabel = job === 'doctor' ? '💊 살리기' : '🔍 조사';
+      const abilityLabel = job === 'doctor' ? '💊 보호하기' : '🔍 조사하기';
       $('vote-players').innerHTML = snap.players.map(p => {
-        const status = p.alive === false ? '탈락 👻' : myPick === p.id ? (job === 'doctor' ? '보호 대상 💊' : '조사 대상 🔍') : voted === p.id ? '나의 선택 ✅' : snap.phase === 'voting' && votes[p.id] !== undefined ? '투표함' : p.id === snap.me.id ? '나' : '추리 중';
+        const status = p.alive === false ? '추방·탈락 👻' : myPick === p.id ? (job === 'doctor' ? '보호 대상 지정 💊' : '조사 대상 지정 🔍') : voted === p.id ? '내가 투표함 ✅' : snap.phase === 'voting' && votes[p.id] !== undefined ? '투표 완료' : p.id === snap.me.id ? '나' : '추리 중';
         const ability = canAbility && p.alive !== false && !(job === 'police' && p.id === snap.me.id) ? '<button type="button" class="vp-ability ' + job + '" data-pick="' + html(p.id) + '">' + abilityLabel + '</button>' : '';
         return '<div class="vp-wrap"><button type="button" class="vote-player ' + (p.alive === false ? 'dead' : '') + (voted === p.id ? ' chosen' : '') + (myPick === p.id ? ' picked' : '') + '" data-vote="' + html(p.id) + '" ' + (blocked(p) ? 'disabled' : '') + '><canvas width="100" height="90" data-avatar="' + p.color + '"' + mineAttr(p) + '></canvas><span><strong>' + html(p.name) + '</strong><small>' + status + '</small></span></button>' + ability + '</div>';
       }).join('');
@@ -536,7 +538,7 @@
     if (!box) { box = document.createElement('div'); box.id = 'death-overlay'; box.setAttribute('role', 'alert'); document.body.appendChild(box); }
     const killed = cause !== 'vote';
     box.innerHTML = '<div class="death-card"><span class="death-icon">💀</span><h2>' + (killed ? '당신은 탈락했어요!' : '당신은 추방되었어요!') + '</h2><p>' +
-      (killed ? '가라지에게 당했어요.' : '투표 결과 추방되었어요.') + '<br>이제 영혼이에요. 벽을 통과하며 미션을 계속해 친구들을 도와주세요.</p></div>';
+      (killed ? '가라지에게 당했어요.' : '투표 결과 추방되었어요.') + '<br>이제 영혼이에요. 투명한 몸으로 걸어 다니며 미션을 계속해 친구들을 도와주세요.</p></div>';
     box.className = 'show';
     try { beep('alert'); } catch (_) {}
     clearTimeout(deathTimer);
@@ -591,6 +593,25 @@
     else if (key === 'escape' && mapOpen) mapOpen = false;
   });
   document.addEventListener('keyup', event => keys.delete(keyOf(event)));
+  // 터치 화면용 방향 버튼: 키보드 WASD와 똑같이 처리해요.
+  (function bindDpad() {
+    const dpad = $('mobile-dpad');
+    if (!dpad) return;
+    const dirKey = { up: 'w', down: 's', left: 'a', right: 'd' };
+    dpad.querySelectorAll('button[data-dir]').forEach(btn => {
+      const key = dirKey[btn.dataset.dir];
+      const release = () => keys.delete(key);
+      btn.addEventListener('pointerdown', event => {
+        event.preventDefault();
+        if (btn.setPointerCapture && event.pointerId !== undefined) { try { btn.setPointerCapture(event.pointerId); } catch (_) { /* optional */ } }
+        if (roleOpen()) hideRoleIntro();
+        if (!snapshot || snapshot.phase !== 'playing' || missionOpen || practiceOpen || mapOpen || $('common-dialog').open) return;
+        keys.add(key);
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave'].forEach(name => btn.addEventListener(name, release));
+      btn.addEventListener('contextmenu', event => event.preventDefault());
+    });
+  })();
   window.addEventListener('blur', stopInput);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopInput(); });
   let lastCanvasUse = 0;
@@ -661,14 +682,14 @@
     if (blocked) { pred.x = me.x; pred.y = me.y; pred.errSince = 0; }
     else {
       if (moving) {
-        const len = Math.hypot(ix, iy), speed = ghost ? 225 : 195;
+        const len = Math.hypot(ix, iy), speed = 195;
         const dx = ix / len * speed * dt, dy = iy / len * speed * dt;
         const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 6));
         for (let i = 0; i < steps; i += 1) {
-          if (world.walkable(pred.x + dx / steps, pred.y, ghost)) pred.x += dx / steps;
-          if (world.walkable(pred.x, pred.y + dy / steps, ghost)) pred.y += dy / steps;
+          if (world.walkable(pred.x + dx / steps, pred.y)) pred.x += dx / steps;
+          if (world.walkable(pred.x, pred.y + dy / steps)) pred.y += dy / steps;
         }
-        if (!ghost && nowMs >= pred.stairUntil) {
+        if (nowMs >= pred.stairUntil) {
           const hit = world.stairAt(pred.x, pred.y);
           if (hit) { pred.x = hit.to.x; pred.y = hit.to.y; pred.stairUntil = nowMs + 200; pred.holdUntil = nowMs + 600; }
         }

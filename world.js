@@ -5,7 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var width = 2400;
+  var width = 3000; // 동쪽 마당(x 2330~2910)까지 포함해 넓혔어요.
   var height = 3500;
   // 2층은 같은 좌표계의 아래쪽(y + floorHeight) 별도 구역이에요. 1층과 2층은 계단으로만 이어져요.
   var floorHeight = 1800;
@@ -58,6 +58,9 @@
     { x: 1285, y: 1240, w: 85, h: 110 },
     { x: 1500, y: 1080, w: 220, h: 100 }
   ].forEach(function (c) { corridors.push({ x: c.x, y: c.y + F, w: c.w, h: c.h }); });
+  // ---- 마당 출입구: 응접실 동쪽 문, 보안실 동쪽 문 ----
+  corridors.push({ x: 2280, y: 700, w: 70, h: 100 });
+  corridors.push({ x: 2200, y: 1260, w: 150, h: 100 });
   var obstacles = [
     { x: 340, y: 1215, w: 100, h: 70, kind: 'piano' },
     { x: 1220, y: 1290, w: 100, h: 65, kind: 'table' },
@@ -84,6 +87,16 @@
     { x: 1850, y: 1020, w: 140, h: 55, kind: 'bookshelf' },
     { x: 2000, y: 1180, w: 100, h: 65, kind: 'table' }
   ].forEach(function (o) { obstacles.push({ x: o.x, y: o.y + F, w: o.w, h: o.h, kind: o.kind }); });
+  // ---- 마당 가구·조경 ----
+  [
+    { x: 2575, y: 962, w: 100, h: 65, kind: 'fountain' },
+    { x: 2365, y: 372, w: 95, h: 56, kind: 'planter' },
+    { x: 2770, y: 372, w: 95, h: 56, kind: 'planter' },
+    { x: 2790, y: 1100, w: 95, h: 56, kind: 'planter' },
+    { x: 2365, y: 1378, w: 95, h: 56, kind: 'planter' },
+    { x: 2690, y: 560, w: 100, h: 65, kind: 'table' },
+    { x: 2845, y: 770, w: 40, h: 32, kind: 'crates' }
+  ].forEach(function (o) { obstacles.push(o); });
   var stationKinds = ['music', 'book', 'tea', 'security', 'electric', 'crate', 'plant', 'medical', 'garden', 'boiler', 'tool'];
   var stations = [];
   for (var id = 0; id < 48; id += 1) {
@@ -107,6 +120,8 @@
     { id: 'attic', name: '2층 다락방', x: 1270, y: 1315, w: 340, h: 300, color: '#9a8468' },
     { id: 'archive', name: '2층 기록 보관실', x: 1650, y: 980, w: 670, h: 500, color: '#8d9a8a' }
   ].forEach(function (r) { rooms.push({ id: r.id, name: r.name, x: r.x, y: r.y + F, w: r.w, h: r.h, color: r.color, floor: 2 }); });
+  // 마당은 바깥이라 벽 대신 울타리가 둘러져 있어요. 방 목록 맨 끝에 붙여서 기존 미션 방 번호는 그대로예요.
+  rooms.push({ id: 'yard', name: '마당', x: 2330, y: 330, w: 580, h: 1120, color: '#6f8f5c', outdoor: true });
   // 일부 미션을 2층으로 옮겨요. id는 그대로라 저장된 미션 배정은 안전해요.
   var upstairs = {
     44: ['gallery', 360, 1060], 45: ['gallery', 1450, 1060], 46: ['guestroom', 950, 1400], 47: ['archive', 1780, 1070],
@@ -115,6 +130,12 @@
   Object.keys(upstairs).forEach(function (key) {
     var st = stations[Number(key)], at = upstairs[key];
     st.room = at[0]; st.x = at[1]; st.y = at[2] + F; st.floor = 2;
+  });
+  // 일부 미션을 마당으로 옮겨요. id는 그대로라 저장된 미션 배정은 안전해요. (missions.js의 yardMissions와 같은 id)
+  var yardStations = { 19: [2445, 500], 41: [2820, 520], 13: [2830, 1000], 43: [2420, 1030], 36: [2800, 1330] };
+  Object.keys(yardStations).forEach(function (key) {
+    var st = stations[Number(key)], at = yardStations[key];
+    st.room = 'yard'; st.x = at[0]; st.y = at[1];
   });
   var stationColliders = stations.map(function (station) {
     return { x: station.x - 14, y: station.y - 12, w: 28, h: 24, kind: 'station', missionId: station.id };
@@ -126,12 +147,12 @@
     { x: 185, y: 1520 },
     { x: 2100, y: 1410 }
   ];
-  var spawn = { x: 820, y: 1290 };
-  var meeting = { x: 820, y: 1290 };
+  var spawn = { x: 905, y: 1322 };
+  var meeting = { x: 905, y: 1322 };
   // Repair controls are separate from mission stations, so either role can use
   // them without a particular mission assignment. Both reactor panels are needed.
   var systems = {
-    lights: { x: 1815, y: 175, room: 'electrical', kind: 'lights' },
+    lights: { x: 1815, y: 335, room: 'electrical', kind: 'lights' },
     reactor: [
       { x: 515, y: 755, room: 'boiler', kind: 'reactor' },
       { x: 2130, y: 155, room: 'workshop', kind: 'reactor' }
@@ -196,29 +217,71 @@
   function inRect(x, y, rect) {
     return x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
   }
+  // ---- 빠른 조회용 색인 ----
+  // 방·복도·가구를 40px 칸별로 미리 나눠 두고, 점 하나를 확인할 때 그 칸에 걸친 것만 검사해요.
+  // 결과는 예전의 전체 순회와 똑같아요. (경계 포함, 가구는 반지름만큼 넓혀서 칸에 등록)
+  var IDX = 40;
+  var idxCols = Math.ceil(width / IDX), idxRows = Math.ceil(height / IDX);
+  var floorIdx = null, solidIdx = null;
+  function buildIndex(list, pad) {
+    var cells = new Array(idxCols * idxRows);
+    for (var i = 0; i < list.length; i += 1) {
+      var r = list[i];
+      var c0 = Math.max(0, Math.floor((r.x - pad) / IDX)), c1 = Math.min(idxCols - 1, Math.floor((r.x + r.w + pad) / IDX));
+      var r0 = Math.max(0, Math.floor((r.y - pad) / IDX)), r1 = Math.min(idxRows - 1, Math.floor((r.y + r.h + pad) / IDX));
+      for (var cy = r0; cy <= r1; cy += 1) {
+        for (var cx = c0; cx <= c1; cx += 1) {
+          var k = cy * idxCols + cx;
+          (cells[k] || (cells[k] = [])).push(r);
+        }
+      }
+    }
+    return cells;
+  }
+  function ensureIndex() {
+    if (floorIdx) return;
+    floorIdx = buildIndex(rooms.concat(corridors), 0);
+    solidIdx = buildIndex(solids, playerRadius);
+  }
+  function cellOf(x, y) {
+    var cx = Math.floor(x / IDX), cy = Math.floor(y / IDX);
+    if (!(cx >= 0 && cy >= 0 && cx < idxCols && cy < idxRows)) return -1;
+    return cy * idxCols + cx;
+  }
   function floorAt(x, y) {
-    for (var i = 0; i < rooms.length; i += 1) if (inRect(x, y, rooms[i])) return true;
-    for (var j = 0; j < corridors.length; j += 1) if (inRect(x, y, corridors[j])) return true;
+    if (!floorIdx) ensureIndex();
+    var k = cellOf(x, y);
+    if (k < 0) return false;
+    var list = floorIdx[k];
+    if (!list) return false;
+    for (var i = 0; i < list.length; i += 1) if (inRect(x, y, list[i])) return true;
     return false;
   }
   // Point geometry is also used for line-of-sight. Unlike walkable(), it does
   // not inflate walls by a character radius.
   function pointWalkable(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y) || !floorAt(x, y)) return false;
-    return !solids.some(function (obstacle) { return inRect(x, y, obstacle); });
+    if (!solidIdx) ensureIndex();
+    var list = solidIdx[cellOf(x, y)];
+    if (!list) return true;
+    for (var i = 0; i < list.length; i += 1) if (inRect(x, y, list[i])) return false;
+    return true;
   }
   function walkable(x, y, ghost) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
     if (x < playerRadius || y < playerRadius || x > width - playerRadius || y > height - playerRadius) return false;
     if (ghost) return true;
+    if (!solidIdx) ensureIndex();
     var r = playerRadius;
     var diagonal = r * Math.SQRT1_2;
     var offsets = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [diagonal, diagonal], [diagonal, -diagonal], [-diagonal, diagonal], [-diagonal, -diagonal]];
     for (var i = 0; i < offsets.length; i += 1) {
       if (!floorAt(x + offsets[i][0], y + offsets[i][1])) return false;
     }
-    for (var j = 0; j < solids.length; j += 1) {
-      var o = solids[j];
+    var list = solidIdx[cellOf(x, y)];
+    if (!list) return true;
+    for (var j = 0; j < list.length; j += 1) {
+      var o = list[j];
       var nearX = Math.max(o.x, Math.min(x, o.x + o.w));
       var nearY = Math.max(o.y, Math.min(y, o.y + o.h));
       if ((x - nearX) * (x - nearX) + (y - nearY) * (y - nearY) <= r * r) return false;

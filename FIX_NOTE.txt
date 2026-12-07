@@ -1,0 +1,1 @@
+화면 깨짐 수정: index.html에서 참조하는 style.css, engine.js, client.js 등의 파일명이 실제 ZIP 내부 파일명과 일치하도록 정리했습니다. 파비콘도 assets/favicon.svg 경로에 배치했습니다.

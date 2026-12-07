@@ -10,7 +10,8 @@
   const CREAM = '#f4efdc';
   const BRASS = '#c7a264';
   const FONT = '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
-  const ROOM_NAMES = { ballroom: '무도회장', library: '서재', lounge: '응접실', security: '경비실', electrical: '전기실', storage: '창고', greenhouse: '온실', infirmary: '의무실', garden: '정원', boiler: '보일러실', workshop: '작업실' };
+  const ROOM_NAMES = { ballroom: '무도회장', library: '서재', lounge: '응접실', security: '경비실', electrical: '전기실', storage: '창고', greenhouse: '온실', infirmary: '의무실', garden: '정원', boiler: '보일러실', workshop: '작업실', yard: '마당' };
+  const FLOOR_MAT = { library: 'wood', lounge: 'wood', master: 'wood', guestroom: 'wood', archive: 'wood', attic: 'plank', workshop: 'plank', storage: 'plank', ballroom: 'marble', gallery: 'marble', infirmary: 'clinic', boiler: 'metal', electrical: 'metal', security: 'slate' };
   const STONE = ['#d3c2a5', '#b6a184', '#e2d2b6', '#a78f76'];
   const PROP_TYPES = ['books', 'telescope', 'tea', 'safe', 'fuses', 'crates', 'plant', 'microscope', 'fountain', 'boiler', 'tools', 'gramophone', 'clock', 'typewriter', 'radio', 'gears', 'bottles', 'flowers', 'medical', 'statue', 'pump', 'sewing', 'chess', 'painting', 'scroll', 'globe', 'candles', 'keys', 'wires', 'jars', 'seedlings', 'scales', 'sundial', 'pipes', 'workbench', 'piano', 'music', 'ledger', 'camera', 'generator', 'luggage', 'butterfly', 'vials', 'birdbath', 'valve', 'jewels', 'mirror', 'phonograph'];
   const EMPTY_WORLD = { width: 2400, height: 1700, rooms: [], corridors: [], obstacles: [], stations: [], vents: [], spawn: { x: 1200, y: 850 }, meeting: { x: 1200, y: 850 } };
@@ -75,7 +76,19 @@
     // World station kinds may describe a whole room rather than a particular prop.
     // Keep those rooms varied: five book tasks should not produce five cloned shelves.
     const generic = ['music', 'book', 'tea', 'security', 'electric', 'crate', 'plant', 'medical', 'garden', 'boiler', 'tool'];
-    if (generic.includes(kind)) return PROP_TYPES[((finite(station.id, 0) % 48) + 48) % 48];
+    if (generic.includes(kind)) {
+      // 방 성격에 맞는 물건만 쓰고, 정원용 물건(해시계, 새 물통 등)은 정원·마당 미션에만 놓아요.
+      const pools = {
+        music: ['gramophone', 'music', 'piano', 'phonograph', 'candles'], book: ['books', 'ledger', 'scroll', 'globe', 'telescope'],
+        tea: ['tea', 'chess', 'candles', 'mirror', 'jewels'], security: ['safe', 'keys', 'camera', 'typewriter', 'radio'],
+        electric: ['fuses', 'wires', 'generator', 'radio', 'fuses'], crate: ['crates', 'luggage', 'crates', 'jars', 'luggage'],
+        plant: ['plant', 'flowers', 'seedlings', 'plant', 'flowers'], medical: ['medical', 'vials', 'jars', 'bottles', 'microscope'],
+        garden: ['flowers', 'seedlings', 'birdbath', 'sundial', 'statue'], boiler: ['boiler', 'pipes', 'valve', 'pump', 'gears'],
+        tool: ['tools', 'workbench', 'gears', 'sewing', 'tools']
+      };
+      const pool = pools[kind] || pools.crate;
+      return pool[Math.floor(Math.abs(finite(station.id, 0)) / 11) % pool.length];
+    }
     const aliases = [['telescope', /telescope|astronom|별|망원/], ['microscope', /microscop|현미/], ['gramophone', /gramophone|phonograph|축음/], ['safe', /safe|금고/], ['plant', /plant|water|식물|물주/], ['books', /book|shelf|책/], ['fuses', /fuse|breaker|퓨즈/], ['pipes', /pipe|배관/], ['clock', /clock|시계/], ['tea', /tea|찻/], ['piano', /piano|피아노/], ['radio', /radio|주파수/], ['medical', /medical|bandage|붕대/], ['wires', /wire|배선/], ['generator', /generator|발전/], ['boiler', /boiler|보일러/], ['painting', /painting|그림/], ['keys', /key|열쇠/], ['crates', /crate|상자/], ['flowers', /flower|꽃/]];
     const match = aliases.find(pair => pair[1].test(kind));
     return match ? match[0] : PROP_TYPES[((finite(station.id, 0) % 48) + 48) % 48];
@@ -272,14 +285,14 @@
     const bob = o.moving && !o.reduced ? Math.sin(o.time * 0.010) * 1.7 : 0;
     const step = o.moving && !o.reduced ? Math.sin(o.time * 0.014) * 1.35 : 0;
     const look = Math.round(clamp(finite(o.facing, 0), -2, 2) / 2);
-    const spr = buildSprite(species, !!o.ghost);
+    const spr = buildSprite(species, false);
     const px = col => (col - SPR_CX) * U, py = row => (row - SPR_BASE) * U - SPR_FEET;
     const cell = (col, row, w, h, ch) => { c.fillStyle = colors[ch]; c.fillRect(px(col), py(row), w * U + 0.35, h * U + 0.35); };
     c.save(); c.translate(x, y);
     if (!o.avatar) ellipse(c, 0, 2, 15, 5, o.ghost ? '#0e292820' : '#0e292855');
-    c.globalAlpha = o.ghost ? 0.5 : 1;
+    c.globalAlpha = o.ghost ? 0.42 : 1;
     c.translate(0, bob);
-    if (!o.ghost) {
+    {
       // 두 발: 걸을 때 번갈아 움직여요.
       c.fillStyle = INK; c.fillRect(-10, -SPR_FEET + step, 8, SPR_FEET); c.fillRect(2, -SPR_FEET - step, 8, SPR_FEET);
       c.fillStyle = skin; c.fillRect(-9, -SPR_FEET + step, 6, SPR_FEET - 1); c.fillRect(3, -SPR_FEET - step, 6, SPR_FEET - 1);
@@ -289,7 +302,7 @@
     // 눈은 따로 그려서 바라보는 방향으로 한 칸씩 움직여요.
     for (const ex of [9, 17]) { cell(ex + look, spr.eyeRow, 2, 3, 'k'); cell(ex + look, spr.eyeRow, 1, 1, 'w'); }
     // ---- 꾸미기: 모자 · 안경 · 목 장식 (내 캐릭터에만 적용) ----
-    if (!o.ghost && o.style) {
+    if (o.style) {
       const st = o.style, ac = /^#[0-9a-f]{6}$/i.test(st.accent || '') ? st.accent : '#c77a70';
       const dk = tint(ac, -0.35), lt = tint(ac, 0.4), GOLD = '#f0c65e', PINK = '#f6b8c8';
       const R = (col, row, w, h, color) => { c.fillStyle = color; c.fillRect(px(col), py(row), w * U + 0.35, h * U + 0.35); };
@@ -382,6 +395,8 @@
       world.rooms.forEach((r, i) => this._roomDecor(c, r, i));
       world.rooms.forEach(r => this._walls(c, r, world));
       world.rooms.forEach(r => this._windows(c, r, world));
+      world.rooms.forEach(r => this._wallArt(c, r, world));
+      world.rooms.forEach(r => this._corners(c, r, world));
       // Obstacles share their engine footprint; all ornamentation is purely visual.
       (world.obstacles || []).slice().sort((a, b) => a.y + a.h - b.y - b.h).forEach((o, i) => this._obstacle(c, o, i));
       (world.stations || []).forEach(s => { if (Number.isFinite(s.x) && Number.isFinite(s.y)) stationProp(c, s); });
@@ -459,11 +474,13 @@
 
     _floor(c, r, room, seed) {
       const x = finite(r.x, 0), y = finite(r.y, 0), w = finite(r.w, 0), h = finite(r.h, 0);
+      if (room === 'yard') { this._yardFloor(c, x, y, w, h); return; }
       c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
       const carpet = room === 'hall';
       const stone = !carpet;
       rect(c, x, y, w, h, carpet ? '#432b38' : '#b4a184');
-      if (carpet) {
+      if (FLOOR_MAT[room]) this._material(c, x, y, w, h, FLOOR_MAT[room], seed);
+      else if (carpet) {
         for (let yy = 0; yy < h; yy += 32) for (let xx = 0; xx < w; xx += 32) {
           const i = Math.floor((x + xx) / 32), j = Math.floor((y + yy) / 32), n = hash(i, j, seed);
           rect(c, x + xx + 1, y + yy + 1, 30, 30, n % 2 ? '#4c303d' : '#573641');
@@ -497,27 +514,114 @@
       c.strokeStyle = '#d8b78188'; c.lineWidth = 2; c.strokeRect(x + 15, y + 15, Math.max(0, w - 30), Math.max(0, h - 30)); c.restore();
     }
 
+    // 방마다 다른 바닥 재질: 마루, 거친 널판, 대리석, 병원 타일, 철판, 슬레이트.
+    _material(c, x, y, w, h, mat, seed) {
+      const pal = { wood: ['#a9784f', '#b88458', '#9c6d48', '#c0905f'], plank: ['#8d6a4a', '#7d5d41', '#9a7852', '#6f523a'] }[mat];
+      if (pal) {
+        const rh = mat === 'wood' ? 16 : 20, len = mat === 'wood' ? 64 : 80;
+        for (let yy = 0, j = 0; yy < h; yy += rh, j++) {
+          const off = hash(j, seed, 3) % len;
+          for (let xx = -off; xx < w; xx += len) {
+            const n = hash(Math.floor((x + xx) / len), j, seed + 11);
+            const px = x + Math.max(0, xx), pw = Math.min(x + w, x + xx + len) - px; if (pw <= 0) continue;
+            rect(c, px, y + yy, pw, rh, '#3a2619'); rect(c, px + 1, y + yy + 1, pw - 2, rh - 2, pal[n % 4]);
+            rect(c, px + 1, y + yy + 1, pw - 2, 2, '#ffe2b030'); rect(c, px + 1, y + yy + rh - 3, pw - 2, 2, '#2a180f33');
+            for (let g = 0; g < 2; g++) { const gx = px + 6 + (n >>> (g * 3)) % Math.max(1, pw - 18); line(c, gx, y + yy + 5 + g * 5, gx + 12, y + yy + 5 + g * 5, '#5e3d2744', 1); }
+            rect(c, px + 3, y + yy + rh / 2 - 1, 2, 2, '#2a180f66');
+          }
+        }
+        return;
+      }
+      const tile = mat === 'marble' ? 48 : mat === 'slate' ? 40 : 32;
+      for (let yy = 0; yy < h; yy += tile) for (let xx = 0; xx < w; xx += tile) {
+        const i = Math.floor(xx / tile), j = Math.floor(yy / tile), n = hash(i, j, seed + 5), px = x + xx, py = y + yy, t = tile;
+        if (mat === 'marble') {
+          rect(c, px, py, t, t, '#9a8c78'); rect(c, px + 1, py + 1, t - 2, t - 2, (i + j) % 2 ? '#eadfcc' : '#d3c7b4');
+          line(c, px + 6 + n % 14, py + 4, px + 20 + n % 18, py + t - 6, '#a6958055', 1); line(c, px + t - 8, py + 8 + n % 9, px + 12, py + 30 + n % 8, '#b3a28d44', 1);
+          poly(c, [[px + 3, py + 3], [px + 22, py + 3], [px + 3, py + 22]], '#ffffff2e');
+        } else if (mat === 'clinic') {
+          rect(c, px, py, t, t, '#9fb0ab'); rect(c, px + 1, py + 1, t - 2, t - 2, (i + j) % 2 ? '#e3ebe7' : '#d6e1de');
+          rect(c, px + 3, py + 3, t - 8, 1, '#ffffff88'); if (j % 4 === 0) rect(c, px + 1, py + t / 2 - 2, t - 2, 4, '#8fb4bd55');
+        } else if (mat === 'metal') {
+          rect(c, px, py, t, t, '#3f4b49'); rect(c, px + 1, py + 1, t - 2, t - 2, '#6f7b76');
+          for (const d of [[8, 8], [24, 8], [8, 24], [24, 24]]) poly(c, [[px + d[0], py + d[1] - 4], [px + d[0] + 4, py + d[1]], [px + d[0], py + d[1] + 4], [px + d[0] - 4, py + d[1]]], '#98a59f');
+          for (const d of [[3, 3], [t - 5, 3], [3, t - 5], [t - 5, t - 5]]) rect(c, px + d[0], py + d[1], 2, 2, '#c7b78a');
+        } else {
+          rect(c, px, py, t, t, '#2b3637'); rect(c, px + 1, py + 1, t - 2, t - 2, (i + j) % 2 ? '#4f5f60' : '#465557');
+          rect(c, px + 2, py + 2, t - 6, 1, '#ffffff22'); if (n % 4 === 0) line(c, px + 6, py + t - 10, px + 18, py + t - 20, '#2b363788', 1);
+        }
+      }
+    }
+
+    // 벽 가장자리에 드리우는 은은한 그림자 (입체감).
+    _ambient(c, r) {
+      const x = r.x, y = r.y, w = r.w, h = r.h; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+      const edge = (x0, y0, x1, y1, rx, ry, rw, rh) => { const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#1b0f1670'); g.addColorStop(1, '#1b0f1600'); c.fillStyle = g; c.fillRect(rx, ry, rw, rh); };
+      edge(x, y, x, y + 58, x, y, w, 58); edge(x, y + h, x, y + h - 40, x, y + h - 40, w, 40);
+      edge(x, y, x + 42, y, x, y, 42, h); edge(x + w, y, x + w - 42, y, x + w - 42, y, 42, h); c.restore();
+    }
+
+    // 북쪽 벽에 걸린 액자와 촛대 등. 창문, 문, 가구와 겹치지 않는 자리에만 놓여요.
+    _wallArt(c, r, world) {
+      const x = r.x, y = r.y, w = r.w, room = r.id;
+      if (w < 200 || r.outdoor || ['yard', 'garden', 'greenhouse', 'boiler', 'electrical', 'balcony'].includes(room)) return;
+      const adjacent = (world.corridors || []).concat(world.rooms.filter(o => o !== r));
+      const wc = Math.max(1, Math.min(3, Math.floor(w / 230))), winX = [];
+      for (let k = 0; k < wc; k++) winX.push(x + w * (k + 1) / (wc + 1));
+      for (let cx = x + 70; cx < x + w - 70; cx += 86) {
+        const n = hash(Math.round(cx), Math.round(y), 21), half = 18;
+        if (n % 5 < 2 || winX.some(wx => Math.abs(wx - cx) < 54)) continue;
+        if (adjacent.some(a => a.y <= y + 4 && a.y + a.h >= y - 4 && a.x < cx + half + 10 && a.x + a.w > cx - half - 10)) continue;
+        if ((world.obstacles || []).some(o => o.y < y + 34 && o.y + o.h > y - 10 && o.x < cx + half + 12 && o.x + o.w > cx - half - 12)) continue;
+        if ((world.stations || []).some(s => Math.abs(s.x - cx) < 46 && s.y < y + 60)) continue;
+        if (n % 3 === 0) {
+          const glow = c.createRadialGradient(cx, y + 12, 2, cx, y + 12, 62); glow.addColorStop(0, '#f6c46b3a'); glow.addColorStop(1, '#f6c46b00'); c.fillStyle = glow; c.fillRect(cx - 62, y + 2, 124, 90);
+          rect(c, cx - 3, y - 6, 6, 11, '#a18c60'); rect(c, cx - 6, y + 3, 12, 3, '#c7a264'); rect(c, cx - 2, y - 13, 4, 8, '#ece0b7'); rect(c, cx - 1, y - 17, 2, 5, '#f3bb62');
+        } else {
+          const pc = [['#6e9188', '#456759'], ['#7f8fb0', '#566b8f'], ['#c79a76', '#8d5f47'], ['#8fa774', '#5d7a4e']][n % 4];
+          frame(c, cx - 13, y - 8, 26, 18, '#7d573c', '#c7a264');
+          if (n % 2) { rect(c, cx - 10, y - 5, 20, 12, pc[0]); poly(c, [[cx - 10, y + 7], [cx - 3, y - 1], [cx + 2, y + 4], [cx + 6, y - 2], [cx + 10, y + 7]], pc[1]); rect(c, cx + 3, y - 4, 4, 4, '#f0d58a'); }
+          else { rect(c, cx - 10, y - 5, 20, 12, '#3b3a35'); ellipse(c, cx, y - 1, 4, 5, '#e1c3a2'); rect(c, cx - 6, y + 3, 12, 4, pc[1]); }
+        }
+      }
+    }
+
+    // 넓은 방의 아래쪽 모서리에 놓는 화분. 가구, 미션 물건, 입구와 겹치면 놓지 않아요.
+    _corners(c, r, world) {
+      const x = r.x, y = r.y, w = r.w, h = r.h;
+      if (w < 300 || h < 240 || !['ballroom', 'lounge', 'master', 'guestroom', 'gallery', 'archive', 'security', 'infirmary', 'attic'].includes(r.id)) return;
+      const adjacent = (world.corridors || []).concat(world.rooms.filter(o => o !== r));
+      [x + 34, x + w - 34].forEach((px, k) => {
+        const py = y + h - 28;
+        if ((world.obstacles || []).some(o => o.x < px + 40 && o.x + o.w > px - 40 && o.y < py + 20 && o.y + o.h > py - 70)) return;
+        if ((world.stations || []).some(s => Math.hypot(s.x - px, s.y - py) < 90)) return;
+        if (adjacent.some(a => a.y <= y + h + 4 && a.y + a.h >= y + h - 4 && a.x < px + 30 && a.x + a.w > px - 30)) return;
+        ellipse(c, px + 3, py + 4, 15, 6, '#1a0f1655'); plant(c, px, py, hash(Math.round(px), Math.round(py), 2) % 4 + k);
+      });
+    }
+
     _rug(c, x, y, w, h, shade) {
+      const plain = this._rugPlain; this._rugPlain = false;
       rect(c, x + 3, y + 5, w, h, '#24151d55'); frame(c, x, y, w, h, shade, '#c99a6d');
       c.strokeStyle = '#e5c995'; c.lineWidth = 2; c.strokeRect(x + 6, y + 6, w - 12, h - 12);
       c.strokeStyle = '#e5c99577'; c.lineWidth = 1; c.strokeRect(x + 11, y + 11, w - 22, h - 22);
       for (let xx = x + 8; xx < x + w; xx += 8) { rect(c, xx, y - 3, 2, 3, '#d4b77f'); rect(c, xx, y + h, 2, 3, '#d4b77f'); }
+      for (const sx of [x + 18, x + w - 18]) for (const sy of [y + 18, y + h - 18]) poly(c, [[sx, sy - 5], [sx + 5, sy], [sx, sy + 5], [sx - 5, sy]], '#ecd6a899');
+      if (plain) return;
       const cx = x + w / 2, cy = y + h / 2;
       poly(c, [[cx, cy - h * .3], [cx + w * .27, cy], [cx, cy + h * .3], [cx - w * .27, cy]], '#e5c99566');
       poly(c, [[cx, cy - h * .2], [cx + w * .18, cy], [cx, cy + h * .2], [cx - w * .18, cy]], shade);
-      for (const sx of [x + 18, x + w - 18]) for (const sy of [y + 18, y + h - 18]) poly(c, [[sx, sy - 5], [sx + 5, sy], [sx, sy + 5], [sx - 5, sy]], '#ecd6a899');
       star(c, cx, cy, '#ecd6a8', 3);
     }
 
     _roomDecor(c, r, i) {
       const x = r.x, y = r.y, w = r.w, h = r.h, room = r.id;
       if (w < 100 || h < 100) return;
+      if (room === 'yard') { this._yardDecor(c, r); return; }
+      this._ambient(c, r);
+      this._rugPlain = room === 'ballroom';
       if (['ballroom', 'library', 'lounge', 'security', 'workshop', 'gallery', 'master', 'guestroom', 'archive'].includes(room)) this._rug(c, x + w * .23, y + h * .35, w * .54, h * .39, room === 'library' || room === 'archive' ? '#315158' : room === 'lounge' || room === 'master' ? '#713f45' : '#5a3941');
-      if (room === 'ballroom') {
-        const cx = x + w / 2, cy = y + h * .55; ellipse(c, cx, cy, Math.min(w, h) * .19, Math.min(w, h) * .19, '#d5b97828');
-        for (let a = 0; a < 8; a++) { const angle = a * Math.PI / 4; star(c, cx + Math.cos(angle) * 42, cy + Math.sin(angle) * 42, '#d5bd8b', 2); }
-      }
-      if (room === 'ballroom' || room === 'gallery') {
+      if (room === 'gallery') {
         const cx = x + w / 2, cy = y + h / 2, radius = Math.min(w, h) * .16;
         c.strokeStyle = '#e1bf8266'; c.lineWidth = 3; c.beginPath(); c.ellipse(cx, cy, radius * 1.4, radius, 0, 0, Math.PI * 2); c.stroke();
         c.strokeStyle = '#f0d9a066'; c.lineWidth = 1; c.beginPath(); c.ellipse(cx, cy, radius * 1.22, radius * .86, 0, 0, Math.PI * 2); c.stroke();
@@ -542,7 +646,7 @@
 
     _windows(c, r, world) {
       const x = r.x, y = r.y, w = r.w, room = r.id;
-      if (w < 180 || ['library', 'storage', 'garden', 'boiler', 'electrical'].includes(room)) return;
+      if (w < 180 || ['library', 'storage', 'garden', 'boiler', 'electrical', 'yard'].includes(room)) return;
       const count = Math.max(1, Math.min(3, Math.floor(w / 230)));
       const adjacent = (world.corridors || []).concat(world.rooms.filter(other => other !== r));
       for (let k = 0; k < count; k++) {
@@ -560,6 +664,8 @@
         rect(c, cx - 17, y - 6, 14, 14, '#719b9d'); rect(c, cx + 3, y - 6, 14, 14, '#4f7985');
         rect(c, cx - 1, y - 7, 2, 16, '#e0c28a'); rect(c, cx - 17, y, 34, 2, '#e0c28a');
         rect(c, cx - half - 3, y + 10, half * 2 + 6, 3, '#e0c28a');
+        const shaft = c.createLinearGradient(cx, y + 14, cx, y + 140); shaft.addColorStop(0, '#ffe7a844'); shaft.addColorStop(1, '#ffe7a800');
+        poly(c, [[cx - half + 4, y + 14], [cx + half - 4, y + 14], [cx + half + 36, y + 140], [cx - half + 14, y + 140]], shaft);
         if (['lounge', 'ballroom', 'master', 'guestroom'].includes(room)) {
           poly(c, [[cx - half - 5, y - 11], [cx - half + 2, y - 11], [cx - half + 5, y + 8], [cx - half, y + 13]], '#9d5e58');
           poly(c, [[cx + half + 5, y - 11], [cx + half - 2, y - 11], [cx + half - 5, y + 8], [cx + half, y + 13]], '#9d5e58');
@@ -587,6 +693,7 @@
         let start = edge.a;
         const wall = (a, b) => {
           if (b <= a) return;
+          if (r.outdoor) { this._fence(c, horizontal, edge.pos, a, b); return; }
           if (horizontal) {
             rect(c, a + 4, edge.pos + 5, b - a, 12, '#21151d66'); rect(c, a, edge.pos - 10, b - a, 21, '#432a35'); rect(c, a, edge.pos - 10, b - a, 4, '#a75f51'); rect(c, a, edge.pos - 6, b - a, 2, '#d0a06f'); rect(c, a, edge.pos + 5, b - a, 5, '#301d29'); rect(c, a, edge.pos + 9, b - a, 2, '#e0bc82');
             for (let xx = a + 18; xx < b - 8; xx += 38) { rect(c, xx, edge.pos - 1, 22, 1, '#d49a7455'); rect(c, xx, edge.pos, 1, 4, '#d49a7455'); }
@@ -594,8 +701,77 @@
             rect(c, edge.pos + 5, a + 5, 12, b - a, '#21151d66'); rect(c, edge.pos - 10, a, 21, b - a, '#432a35'); rect(c, edge.pos - 10, a, 4, b - a, '#a75f51'); rect(c, edge.pos - 6, a, 2, b - a, '#d0a06f'); rect(c, edge.pos + 5, a, 5, b - a, '#301d29'); rect(c, edge.pos + 9, a, 2, b - a, '#e0bc82');
           }
         };
-        merged.forEach(g => { wall(start, g[0]); this._door(c, horizontal, edge.pos, g[0], g[1]); start = g[1]; }); wall(start, edge.b);
+        merged.forEach(g => { wall(start, g[0]); if (r.outdoor) this._gate(c, horizontal, edge.pos, g[0], g[1]); else this._door(c, horizontal, edge.pos, g[0], g[1]); start = g[1]; }); wall(start, edge.b);
       });
+    }
+
+
+    // ---- 마당 (바깥): 잔디 · 돌길 · 울타리 ----
+    _yardFloor(c, x, y, w, h) {
+      c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+      rect(c, x, y, w, h, '#5b7a4a');
+      for (let yy = 0; yy < h; yy += 24) for (let xx = 0; xx < w; xx += 24) {
+        const n = hash(Math.floor((x + xx) / 24), Math.floor((y + yy) / 24), 71);
+        rect(c, x + xx, y + yy, 24, 24, ['#5f7f4d', '#587847', '#668556', '#5b7a4a'][n % 4]);
+        if (n % 5 === 0) { rect(c, x + xx + 6, y + yy + 15, 2, 5, '#7c9b64'); rect(c, x + xx + 9, y + yy + 12, 2, 8, '#7c9b64'); rect(c, x + xx + 12, y + yy + 16, 2, 4, '#7c9b64'); }
+        if (n % 23 === 0) { rect(c, x + xx + 14, y + yy + 6, 3, 3, '#e6d98f'); rect(c, x + xx + 15, y + yy + 5, 1, 5, '#f4efdc'); }
+        if (n % 31 === 1) { rect(c, x + xx + 5, y + yy + 7, 3, 3, '#d99b9e'); rect(c, x + xx + 6, y + yy + 6, 1, 5, '#f1c7c4'); }
+      }
+      // 돌길: 두 개의 문에서 중앙 분수 광장으로 이어져요.
+      const stone = (sx, sy, sw, sh) => {
+        rect(c, sx, sy, sw, sh, '#7d6c55');
+        for (let yy = 0; yy < sh; yy += 20) for (let xx = 0; xx < sw; xx += 24) {
+          const n = hash(Math.floor((sx + xx) / 24), Math.floor((sy + yy) / 20), 72), off = (Math.floor(yy / 20) % 2) * 12;
+          rect(c, sx + xx + 1 - off % 12 * 0, sy + yy + 1, Math.min(22, sw - xx - 1), Math.min(18, sh - yy - 1), ['#cdbd9f', '#bfae91', '#d6c7aa', '#c4b396'][n % 4]);
+        }
+      };
+      stone(x, 700, 295, 100); stone(x, 1260, 295, 100); stone(2575, 700, 100, 660);
+      c.fillStyle = '#7d6c55'; c.beginPath(); c.ellipse(2625, 995, 110, 96, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#cbbb9d'; c.beginPath(); c.ellipse(2625, 995, 104, 90, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#a18e72'; c.lineWidth = 2;
+      for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; c.beginPath(); c.moveTo(2625 + Math.cos(a) * 42, 995 + Math.sin(a) * 36); c.lineTo(2625 + Math.cos(a) * 104, 995 + Math.sin(a) * 90); c.stroke(); }
+      c.beginPath(); c.ellipse(2625, 995, 74, 63, 0, 0, Math.PI * 2); c.stroke();
+      c.restore();
+    }
+
+    _yardDecor(c, r) {
+      const x = r.x, y = r.y, w = r.w;
+      // 북쪽 산울타리
+      for (let xx = x + 16; xx < x + w - 24; xx += 30) {
+        const n = hash(xx, y, 73);
+        ellipse(c, xx + 15, y + 30, 17, 15, '#35542f'); ellipse(c, xx + 15, y + 26, 15, 13, ['#4d7040', '#56794a', '#487042'][n % 3]);
+        rect(c, xx + 8, y + 20, 4, 3, '#76a064'); rect(c, xx + 18, y + 25, 4, 3, '#76a064');
+      }
+      // 꽃밭
+      [[x + 60, y + 150], [x + w - 130, y + 150], [x + 40, y + 880], [x + w - 120, y + 960]].forEach((p, k) => {
+        frame(c, p[0], p[1], 80, 38, '#6b4a34', '#3e2c22'); rect(c, p[0] + 3, p[1] + 3, 74, 10, '#4a3427');
+        for (let j = 0; j < 5; j++) { const px = p[0] + 10 + j * 15; rect(c, px, p[1] - 6, 2, 12, '#4f7a42'); ellipse(c, px + 1, p[1] - 8, 4, 4, ['#d99b9e', '#e6c46f', '#b398c4', '#f0e4c6', '#e8ac85'][(j + k) % 5]); }
+      });
+      // 정원등: 밤(정전)에도 은은하게 밝혀 줘요.
+      [[2400, 680], [2400, 1240], [2860, 420], [2860, 1400], [2625, 640]].forEach(p => {
+        this._lights.push({ x: p[0], y: p[1] - 10, radius: 110 });
+        const glow = c.createRadialGradient(p[0], p[1] - 10, 4, p[0], p[1] - 10, 90); glow.addColorStop(0, '#f6c46b35'); glow.addColorStop(1, '#f6c46b00'); c.fillStyle = glow; c.fillRect(p[0] - 90, p[1] - 100, 180, 180);
+        ellipse(c, p[0] + 2, p[1] + 5, 9, 3, '#1f2f1c66'); rect(c, p[0] - 2, p[1] - 22, 4, 26, '#3b3a35'); frame(c, p[0] - 8, p[1] - 38, 16, 18, '#e2bb71', '#4b4a3a'); rect(c, p[0] - 4, p[1] - 34, 8, 11, '#f6e2a6');
+      });
+      // 바닥에 놓인 디딤돌과 작은 돌멩이
+      for (let k = 0; k < 18; k++) { const sx = x + 30 + hash(k, 5, 74) % (w - 60), sy = y + 90 + hash(k, 6, 74) % 940; if (sx > 2550 && sx < 2700 && sy > 690) continue; ellipse(c, sx, sy, 6, 3, '#8e8a78'); ellipse(c, sx, sy - 1, 5, 2, '#b3ae98'); }
+    }
+
+    _fence(c, horizontal, pos, a, b) {
+      if (b <= a) return;
+      if (horizontal) {
+        rect(c, a + 3, pos + 6, b - a, 6, '#22301f55'); rect(c, a, pos - 10, b - a, 4, '#a98558'); rect(c, a, pos - 1, b - a, 4, '#a98558'); rect(c, a, pos - 10, b - a, 1, '#d6b985'); rect(c, a, pos - 1, b - a, 1, '#d6b985');
+        for (let xx = a; xx < b; xx += 28) { rect(c, xx, pos - 16, 6, 28, '#7a5a3a'); rect(c, xx, pos - 16, 6, 3, '#c9a56f'); rect(c, xx + 4, pos - 13, 2, 25, '#5b4129'); }
+      } else {
+        rect(c, pos + 6, a + 3, 6, b - a, '#22301f55'); rect(c, pos - 8, a, 5, b - a, '#a98558'); rect(c, pos + 2, a, 5, b - a, '#a98558'); rect(c, pos - 8, a, 1, b - a, '#d6b985');
+        for (let yy = a; yy < b; yy += 28) { rect(c, pos - 11, yy, 22, 6, '#7a5a3a'); rect(c, pos - 11, yy, 22, 2, '#c9a56f'); rect(c, pos - 11, yy + 4, 22, 2, '#5b4129'); }
+      }
+    }
+
+    _gate(c, horizontal, pos, a, b) {
+      // 열려 있는 대문: 양옆 기둥과 아치. 지나다니는 길은 비워 둬요.
+      const pillar = (px, py) => { rect(c, px - 9, py - 18, 18, 34, '#8f8a78'); rect(c, px - 9, py - 18, 18, 4, '#c8c2aa'); rect(c, px - 6, py - 14, 12, 28, '#a8a38e'); rect(c, px - 3, py - 26, 6, 9, '#e2bb71'); };
+      if (horizontal) { pillar(a, pos); pillar(b, pos); } else { pillar(pos, a); pillar(pos, b); }
     }
 
     _door(c, horizontal, pos, a, b) {
@@ -611,6 +787,12 @@
     }
 
     _obstacle(c, o, seed) {
+      const x = finite(o.x, 0), y = finite(o.y, 0), w = finite(o.w, 30), h = finite(o.h, 30);
+      const sg = c.createLinearGradient(0, y + h, 0, y + h + 16); sg.addColorStop(0, '#1a0f1655'); sg.addColorStop(1, '#1a0f1600'); c.fillStyle = sg; c.fillRect(x + 4, y + h, w, 16);
+      this._obstacleBase(c, o, seed);
+      rect(c, x + 2, y + 1, w - 4, 1, '#fff3cf55'); rect(c, x + 1, y + 2, 1, Math.max(0, h - 6), '#fff3cf2a'); rect(c, x + w - 2, y + 3, 1, Math.max(0, h - 6), '#1a0f1633');
+    }
+    _obstacleBase(c, o, seed) {
       const x = finite(o.x, 0), y = finite(o.y, 0), w = finite(o.w, 30), h = finite(o.h, 30), kind = String(o.kind || 'desk').toLowerCase();
       rect(c, x + 5, y + 8, w, h, '#17332c44');
       if (/piano/.test(kind)) {
@@ -652,8 +834,21 @@
     _meeting(c, point) {
       if (!point) return;
       const x = point.x, y = point.y;
-      ellipse(c, x + 4, y + 7, 34, 18, '#18322b44'); ellipse(c, x, y + 1, 31, 17, '#3b4c3e'); ellipse(c, x, y - 2, 31, 17, '#c0a270'); ellipse(c, x, y - 4, 26, 13, '#a28254');
-      frame(c, x - 15, y - 18, 30, 23, '#566b58', '#213c35'); frame(c, x - 10, y - 26, 20, 20, '#bf6d58', '#613d34'); rect(c, x - 7, y - 23, 14, 3, '#e5a07b'); rect(c, x - 3, y - 18, 6, 6, '#f6d4a2'); text(c, '!', x, y - 15, 12, '#f8e5bb', 'center', 900);
+      // 긴급 종: 받침대 위에 놓인 황동 종이에요. 가까이 가서 E를 누르면 울려요.
+      ellipse(c, x, y + 8, 46, 22, '#f6c46b1c'); ellipse(c, x, y + 8, 34, 16, '#f6c46b24');
+      ellipse(c, x + 3, y + 11, 30, 11, '#18322b66');
+      frame(c, x - 22, y - 2, 44, 13, '#6b4a34', '#3e2c22'); rect(c, x - 19, y, 38, 3, '#9a7249'); rect(c, x - 19, y + 6, 38, 2, '#4d3526');
+      // 종 몸통
+      c.fillStyle = '#5b4222'; c.beginPath(); c.moveTo(x - 25, y - 3); c.quadraticCurveTo(x - 22, y - 26, x - 14, y - 38); c.quadraticCurveTo(x, y - 52, x + 14, y - 38); c.quadraticCurveTo(x + 22, y - 26, x + 25, y - 3); c.closePath(); c.fill();
+      c.fillStyle = '#d6b25e'; c.beginPath(); c.moveTo(x - 22, y - 5); c.quadraticCurveTo(x - 19, y - 26, x - 12, y - 36); c.quadraticCurveTo(x, y - 48, x + 12, y - 36); c.quadraticCurveTo(x + 19, y - 26, x + 22, y - 5); c.closePath(); c.fill();
+      c.fillStyle = '#a8843f'; c.beginPath(); c.moveTo(x + 6, y - 44); c.quadraticCurveTo(x + 16, y - 36, x + 19, y - 26); c.quadraticCurveTo(x + 22, y - 14, x + 22, y - 5); c.lineTo(x + 12, y - 5); c.quadraticCurveTo(x + 12, y - 22, x + 6, y - 44); c.closePath(); c.fill();
+      c.fillStyle = '#f3dc96'; c.beginPath(); c.moveTo(x - 10, y - 38); c.quadraticCurveTo(x - 15, y - 28, x - 16, y - 10); c.lineTo(x - 12, y - 10); c.quadraticCurveTo(x - 11, y - 28, x - 6, y - 39); c.closePath(); c.fill();
+      // 입구 테두리와 추
+      ellipse(c, x, y - 4, 26, 6, '#5b4222'); ellipse(c, x, y - 4, 24, 5, '#b8923f'); ellipse(c, x, y - 3, 17, 3, '#3a2a14');
+      ellipse(c, x, y + 1, 5, 5, '#8d6a30'); ellipse(c, x - 1, y, 2, 2, '#e2c27a');
+      // 꼭대기 고리와 긴급 표시
+      rect(c, x - 4, y - 56, 8, 8, '#5b4222'); rect(c, x - 2, y - 55, 4, 6, '#c7a264');
+      ellipse(c, x, y - 28, 6, 7, '#5b2a24'); ellipse(c, x, y - 28, 5, 6, '#c0463c'); rect(c, x - 1, y - 33, 2, 6, '#f6e2a6'); rect(c, x - 1, y - 25, 2, 2, '#f6e2a6');
     }
 
     _pending(snap) {
@@ -974,7 +1169,7 @@
       const label = room && (room.name || ROOM_NAMES[room.id]) || (world.floorOf && world.floorOf(me.y) === 2 ? '2층 복도' : '저택 복도');
       const c = this.ctx, w = Math.min(this.width - 28, 145), x = 14, y = 14;
       frame(c, x, y, w, 39, '#193c32e8', '#a994625c'); rect(c, x + 9, y + 10, 3, 17, BRASS); text(c, label, x + 21, y + 15, 12, '#eee1ba', 'left', 800);
-      text(c, ghost ? '영혼 · 자유롭게 이동' : snap.sabotage === 'lights' ? '정전 · 시야가 좁아요' : mafia ? '은밀한 발걸음' : '작은 단서를 찾아요', x + 21, y + 29, 8, '#b2bea0', 'left', 500);
+      text(c, ghost ? '영혼 · 투명한 몸으로 걸어요' : snap.sabotage === 'lights' ? '정전 · 시야가 좁아요' : mafia ? '은밀한 발걸음' : '작은 단서를 찾아요', x + 21, y + 29, 8, '#b2bea0', 'left', 500);
     }
 
     _reactorBorder(now) {
