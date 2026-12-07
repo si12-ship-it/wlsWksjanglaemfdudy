@@ -127,7 +127,7 @@ if (typeof window !== 'undefined') (function () {
 
   /* ===== 조종실 ===== */
   M.helm = c => { // 소행성 피하기
-    c.show('우주선을 좌우로 움직여 <b>소행성을 피해요</b>! 14초 버티면 항로 설정 완료 (실드 3칸)', arena(300, 250) + stat(), () => {
+    c.show('우주선을 좌우로 움직여 <b>소행성을 피해요</b>! 14초 버티면 성공 (실드 3칸)', arena(300, 250) + stat(), () => {
       const { c: cv, g, P } = canvas(300, 250); let x = 150, tg = 150, ast = [], t = 0, hp = 3, sp = 0, inv = 0;
       cv.onpointermove = cv.onpointerdown = e => tg = P(e).x;
       c.loop(() => {
@@ -146,15 +146,15 @@ if (typeof window !== 'undefined') (function () {
   M.starmap = c => { // 별자리 모양 기억
     c.show('별자리 모양을 외워요! 선이 사라지면 <b>노란 시작별부터 같은 순서로</b> 눌러요.', arena(300, 230) + stat(), () => {
       const { c: cv, g, P } = canvas(300, 230); let S, path, phase, step, tm;
-      const gen = () => { S = []; while (S.length < 12) { const p = [rI(20, 280), rI(20, 210)]; if (S.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > 42)) S.push(p); } path = sh([...Array(12).keys()]).slice(0, 6); phase = 0; step = 0; tm = 3.4; };
+      const gen = () => { S = []; while (S.length < 8) { const p = [rI(20, 280), rI(20, 210)]; if (S.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > 52)) S.push(p); } path = sh([...Array(8).keys()]).slice(0, 4); phase = 0; step = 0; tm = 5; };
       const draw = () => {
         g.fillStyle = '#0b0820'; g.fillRect(0, 0, 300, 230); g.lineWidth = 3;
         if (phase === 0) { g.strokeStyle = '#7fb8ff'; g.beginPath(); path.forEach((i, k) => k ? g.lineTo(S[i][0], S[i][1]) : g.moveTo(S[i][0], S[i][1])); g.stroke(); }
         if (phase === 1 && step > 0) { g.strokeStyle = '#7fffd488'; g.beginPath(); for (let k = 0; k < step; k++) { const i = path[k]; k ? g.lineTo(S[i][0], S[i][1]) : g.moveTo(S[i][0], S[i][1]); } g.stroke(); }
         S.forEach((s, i) => { const k = path.indexOf(i); g.fillStyle = k === 0 ? '#ffd75e' : (phase === 1 && k > 0 && k < step) ? '#7fffd4' : '#e8e8f4'; g.beginPath(); g.arc(s[0], s[1], k === 0 ? 9 : 6, 0, 6.3); g.fill(); });
       };
-      cv.onpointerdown = e => { if (phase !== 1) return; const p = P(e); let hit = -1; S.forEach((s, i) => { if (Math.hypot(s[0] - p.x, s[1] - p.y) < 18) hit = i; }); if (hit < 0) return;
-        if (hit === path[step]) { step++; if (step >= path.length) return c.done(); } else { c.toast('틀렸어요! 새 별자리'); gen(); } draw(); };
+      cv.onpointerdown = e => { if (phase !== 1) return; const p = P(e); let hit = -1; S.forEach((s, i) => { if (Math.hypot(s[0] - p.x, s[1] - p.y) < 26) hit = i; }); if (hit < 0) return;
+        if (hit === path[step]) { step++; if (step >= path.length) return c.done(); } else { c.toast('틀렸어요! 같은 문장을 다시 보여줄게요'); phase = 0; step = 0; tm = 3.5; } draw(); };
       gen(); c.loop(() => { if (phase === 0) { tm -= .06; say('외우세요… ' + Math.max(0, tm).toFixed(1)); if (tm <= 0) { phase = 1; say('시작별부터 같은 순서로!'); } } draw(); }, 60);
     });
   };
@@ -288,21 +288,29 @@ if (typeof window !== 'undefined') (function () {
       round();
     });
   };
-  M.forklift = c => { // 시동 버튼 연타로 RPM 유지
-    c.show('시동 버튼을 <b>연타</b>해서 RPM을 초록 구간(60~80)에 올리고 2초 유지! 90을 넘기면 꺼져요.', `<div class="tbar2" style="height:34px"><div class="zone" style="left:60%;width:20%"></div><i id="mkr" style="position:absolute;top:0;bottom:0;width:8px;background:var(--yl);left:0"></i></div>${stat()}<button class="b p" id="kb" style="width:100%;padding:26px">🚜 시동!</button>`, () => {
-      let rpm = 0, hd = 0; $('#kb').onpointerdown = () => { rpm = Math.min(100, rpm + 6.5); };
-      c.loop(() => { rpm = Math.max(0, rpm - 1.5); $('#mkr').style.left = Math.min(96, rpm) + '%'; if (rpm >= 60 && rpm <= 80) hd += .03; else hd = Math.max(0, hd - .05); if (rpm > 90) { c.toast('엔진이 꺼졌어요!'); rpm = 0; hd = 0; } say('유지 ' + hd.toFixed(1) + ' / 2초'); if (hd >= 2) c.done(); });
+  M.forklift = c => { // 서랍장 손잡이 꾹 눌러 당기기
+    c.show('버튼을 <b>꾹 누르고 있으면</b> 서랍이 열려요! 손을 떼면 빠르게 닫혀요. 끝까지 열 때까지 놓지 마요!', `<div class="tbar2" style="height:34px"><i class="fill" id="df"></i></div>${stat()}<button class="b p" id="kb" style="width:100%;padding:26px;touch-action:none;user-select:none">🗄️ 꾹 당기기!</button>`, () => {
+      let p = 0, on = 0;
+      hold($('#kb'), () => { on = 1; p = Math.min(100, p + 2); }, () => on = 0);
+      c.loop(() => { p = Math.max(0, Math.min(100, p + (on ? .7 : -.7))); $('#df').style.width = p + '%'; say('서랍 열림 ' + Math.round(p) + '%'); if (p >= 100) c.done(); });
     });
   };
-
   /* ===== 전기실 ===== */
-  M.fusebox = c => { // 스위치 라이트아웃
-    const N = 4;
-    c.show('스위치를 누르면 <b>자신과 위·아래·좌·우</b>가 함께 바뀌어요! 전부 켜요 (노란색).', '<div class="mgg" id="fb" style="grid-template-columns:repeat(4,1fr);max-width:240px"></div>' + stat(), () => {
-      const b = Array(16).fill(1), tg = i => { const x = i % N, y = i / N | 0;[[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < N && ny < N) b[ny * N + nx] ^= 1; }); };
-      sh([...Array(16).keys()]).slice(0, 8).forEach(tg); if (b.every(v => v)) tg(5);
-      const draw = () => { $('#fb').innerHTML = b.map((v, i) => `<button class="mgc" data-i="${i}" style="height:58px;background:${v ? '#ffd75e' : '#2a2548'};font-size:24px">${v ? '⚡' : ''}</button>`).join(''); say('꺼진 스위치 ' + b.filter(v => !v).length); };
-      $('#fb').onclick = e => { const t = e.target.closest('.mgc'); if (!t) return; tg(+t.dataset.i); draw(); if (b.every(v => v)) setTimeout(() => c.alive() && c.done(), 250); };
+  M.fusebox = c => { // 전선 색깔 잇기 (왼쪽 색 → 오른쪽 같은 색)
+    const CL = ['#ff5a6e', '#7fb8ff', '#ffd75e', '#7fd9b3', '#c58bff'];
+    c.show('왼쪽 전선을 누르고, <b>오른쪽에서 같은 색 전선</b>을 눌러 이어요! 5개를 모두 이으면 전등이 켜져요.', '<div style="display:flex;gap:36px;justify-content:center;margin:10px 0"><div class="opts" id="fl" style="flex-direction:column;margin:0"></div><div class="opts" id="fr2" style="flex-direction:column;margin:0"></div></div>' + stat(), () => {
+      const L = sh(CL), R = sh(CL), done = new Set(); let sel = -1;
+      const draw = () => {
+        const btn = (col, side, i) => { const ok = done.has(col); return `<button class="opt big" data-s="${side}" data-i="${i}" ${ok ? 'disabled' : ''} style="background:${col};min-width:72px;height:46px;${side === 0 && sel === i ? 'outline:3px solid #fff;outline-offset:2px;' : ''}${ok ? 'opacity:.35' : ''}">${ok ? '✔' : ''}</button>`; };
+        $('#fl').innerHTML = L.map((col, i) => btn(col, 0, i)).join(''); $('#fr2').innerHTML = R.map((col, i) => btn(col, 1, i)).join('');
+        say('이은 전선 ' + done.size + ' / 5');
+      };
+      const click = e => { const b = e.target.closest('.opt'); if (!b || b.disabled) return; const side = +b.dataset.s, i = +b.dataset.i;
+        if (side === 0) { sel = i; draw(); return; }
+        if (sel < 0) return c.toast('먼저 왼쪽 전선을 눌러요');
+        if (L[sel] === R[i]) { done.add(R[i]); sel = -1; draw(); if (done.size >= 5) setTimeout(() => c.alive() && c.done(), 300); }
+        else { c.toast('색이 달라요!'); sel = -1; draw(); } };
+      $('#fl').onclick = click; $('#fr2').onclick = click;
       draw();
     });
   };
@@ -325,13 +333,13 @@ if (typeof window !== 'undefined') (function () {
     });
   };
   M.battery = c => { // 배터리 5개 충전 유지 (접시 돌리기)
-    c.show('5개 배터리의 충전량이 계속 줄어요! 눌러서 충전하고 <b>어느 것도 0%가 되지 않게</b> 12초 버텨요.', `<div class="batg" id="bg"></div>${stat()}`, () => {
-      const R = [0, 0, 0, 0, 0].map(() => rI(14, 21) / 20), V = [60, 60, 60, 60, 60]; let t = 0;
+    c.show('5개 배터리의 충전량이 계속 줄어요! 눌러서 충전하고 <b>어느 것도 0%가 되지 않게</b> 10초 버텨요.', `<div class="batg" id="bg"></div>${stat()}`, () => {
+      const R = [0, 0, 0, 0, 0].map(() => rI(14, 21) / 20), V = [70, 70, 70, 70, 70]; let t = 0;
       $('#bg').innerHTML = V.map((_, i) => `<button class="bat" data-i="${i}"><i></i><b></b></button>`).join('');
-      $('#bg').onpointerdown = e => { const b = e.target.closest('.bat'); if (b) { const i = +b.dataset.i; V[i] = Math.min(100, V[i] + 14); } };
-      c.loop(() => { t += .05; V.forEach((v, i) => V[i] = v - R[i] * (.7 + t * .03));
+      $('#bg').onpointerdown = e => { const b = e.target.closest('.bat'); if (b) { const i = +b.dataset.i; V[i] = Math.min(100, V[i] + 18); } };
+      c.loop(() => { t += .05; V.forEach((v, i) => V[i] = v - R[i] * .5);
         $$('#bg .bat').forEach((b, i) => { const v = Math.max(0, V[i]); b.firstChild.style.height = v + '%'; b.firstChild.style.background = v < 25 ? '#ff5a6e' : v < 55 ? '#ffd75e' : '#7fd9b3'; b.lastChild.textContent = Math.round(v) + '%'; });
-        if (V.some(v => v <= 0)) { c.toast('배터리가 방전됐어요! 처음부터'); V.fill(60); t = 0; } say('버티는 중 ' + t.toFixed(1) + ' / 12초'); if (t >= 12) c.done(); }, 50);
+        if (V.some(v => v <= 0)) { c.toast('배터리가 방전됐어요! 처음부터'); V.fill(70); t = 0; } say('버티는 중 ' + t.toFixed(1) + ' / 10초'); if (t >= 10) c.done(); }, 50);
     });
   };
 
@@ -356,12 +364,15 @@ if (typeof window !== 'undefined') (function () {
       draw();
     });
   };
-  M.reception = c => { // 가나다순 정렬 (두 칸을 눌러 맞바꾸기)
-    const NM = ['강민', '김서연', '나윤', '박지후', '서하준', '신유나', '안도윤', '오하은', '이서준', '임채원', '정하린', '조민재', '최예은', '한소율', '홍지안', '황도현'];
-    c.show('환자 명단을 <b>가나다순</b>으로 정리해요! 두 칸을 차례로 누르면 자리가 서로 바뀌어요.', '<div class="opts" id="rl" style="flex-direction:column;align-items:stretch"></div>' + stat(), () => {
-      let L = sh(NM).slice(0, 7), sel = -1, mv = 0; const sorted = () => L.every((v, i) => !i || L[i - 1].localeCompare(v, 'ko') <= 0); while (sorted()) L = sh(L);
-      const draw = () => { $('#rl').innerHTML = L.map((n, i) => `<button class="opt ${i === sel ? 'on' : ''}" data-i="${i}" style="text-align:left">${i + 1}. ${n}</button>`).join(''); say('교환 ' + mv + '회'); };
-      $('#rl').onclick = e => { const b = e.target.closest('.opt'); if (!b) return; const i = +b.dataset.i; if (sel < 0) sel = i; else { if (sel !== i) { [L[sel], L[i]] = [L[i], L[sel]]; mv++; } sel = -1; if (sorted()) { draw(); return setTimeout(() => c.alive() && c.done(), 300); } } draw(); };
+  M.reception = c => { // 접수 카드 짝 맞추기 (기억력)
+    const IC = ['🩺', '💉', '💊', '🩹', '🌡️', '🧴', '🦷', '🧬'];
+    c.show('접수 카드를 뒤집어 <b>같은 그림 짝</b> 8쌍을 모두 찾아요! 틀리면 금방 다시 뒤집혀요.', '<div class="mgg" id="rc" style="grid-template-columns:repeat(4,1fr);max-width:280px"></div>' + stat(), () => {
+      const D = sh([...IC, ...IC]), open = [], match = new Set(); let lock = 0, tries = 0;
+      const draw = () => { $('#rc').innerHTML = D.map((e, i) => { const up = match.has(i) || open.includes(i); return `<button class="mgc" data-i="${i}" style="height:56px;font-size:26px;${match.has(i) ? 'background:#2f8f62;' : up ? 'background:#ffd75e;' : ''}">${up ? e : '❔'}</button>`; }).join(''); say('시도 ' + tries + '회 · 찾은 짝 ' + match.size / 2 + ' / 8'); };
+      $('#rc').onclick = e => { const b = e.target.closest('.mgc'); if (!b || lock) return; const i = +b.dataset.i; if (match.has(i) || open.includes(i)) return;
+        open.push(i); draw();
+        if (open.length === 2) { tries++; lock = 1; const [x, y] = open;
+          setTimeout(() => { if (!c.alive()) return; if (D[x] === D[y]) { match.add(x); match.add(y); } open.length = 0; lock = 0; draw(); if (match.size >= 16) setTimeout(() => c.alive() && c.done(), 250); }, D[x] === D[y] ? 200 : 450); } };
       draw();
     });
   };
@@ -402,13 +413,16 @@ if (typeof window !== 'undefined') (function () {
     });
   };
   M.datacomp = c => { // 스네이크: 데이터 조각 수집
-    c.show('데이터 조각(💾) <b>7개</b>를 모아요! 벽이나 내 꼬리에 닿으면 처음부터. 방향 버튼이나 화면 스와이프로 조종해요.', arena(288, 216) + stat() + dpad(), () => {
+    c.show('데이터 조각(💾) <b>7개</b>를 모아요! 벽이나 내 꼬리에 닿으면 처음부터. <b>방향키(WASD)</b>, 방향 버튼, 화면 스와이프로 조종해요.', arena(288, 216) + stat() + dpad(), () => {
       const { c: cv, g } = canvas(288, 216), GW = 12, GH = 9, D = [[0, -1], [1, 0], [0, 1], [-1, 0]]; let sn, dir, nd, food, got;
       const spawn = () => { let p; do { p = [rI(0, GW - 1), rI(0, GH - 1)]; } while (sn.some(s => s[0] === p[0] && s[1] === p[1])); food = p; };
       const init = () => { sn = [[3, 4], [2, 4], [1, 4]]; dir = [1, 0]; nd = dir; got = 0; spawn(); };
       const turn = d => { const v = D[d]; if (v[0] + dir[0] !== 0 || v[1] + dir[1] !== 0) nd = v; };
       $('#dp').onclick = e => { const b = e.target.closest('button'); if (b) turn(+b.dataset.d); };
       let sx = 0, sy = 0; cv.onpointerdown = e => { sx = e.clientX; sy = e.clientY; }; cv.onpointerup = e => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return; turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0)); };
+      const KM = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, w: 0, d: 1, s: 2, a: 3, W: 0, D: 1, S: 2, A: 3 };
+      const onKey = e => { if (!c.alive()) return document.removeEventListener('keydown', onKey, true); if (!(e.key in KM)) return; e.preventDefault(); e.stopImmediatePropagation(); turn(KM[e.key]); };
+      document.addEventListener('keydown', onKey, true);
       init();
       c.loop(() => { dir = nd; const h = [sn[0][0] + dir[0], sn[0][1] + dir[1]];
         if (h[0] < 0 || h[1] < 0 || h[0] >= GW || h[1] >= GH || sn.some(s => s[0] === h[0] && s[1] === h[1])) { c.toast('💥 충돌! 처음부터'); return init(); }
@@ -475,18 +489,15 @@ if (typeof window !== 'undefined') (function () {
         say('회전 ' + (prog / 360).toFixed(1) + ' / 3바퀴'); if (prog >= 1080) c.done(); }, 30);
     });
   };
-  M.geiger = c => { // 리듬 맞춰 탭하기 (박자가 사라진 뒤에도 유지)
-    c.show('깜빡이는 박자를 익히세요. 깜빡임이 <b>사라진 뒤에도 같은 박자로 6번</b> 눌러요! (오차 0.17초 이내)', `<div class="mq" id="gb" style="font-size:60px;height:100px;line-height:80px;transition:background .08s">📟</div>${stat()}<button class="b p" id="gt" style="width:100%;padding:22px">☢️ 탭!</button>`, () => {
-      let I, T0, taps, chk; const begin = () => { I = rI(560, 760); T0 = performance.now() + 900; taps = []; chk = 0; say('박자를 익히세요…'); };
-      $('#gt').onpointerdown = () => { const n = performance.now(); if (n > T0 + 3.5 * I) taps.push(n); };
-      begin(); c.loop(() => { const n = performance.now(), k = Math.floor((n - T0) / I), ph = n - T0 - k * I; const g = $('#gb');
-        g.style.background = (k >= 0 && k <= 3 && ph < 140) ? '#ffd75e' : ''; if (k > 3 && !chk) say('이제 같은 박자로 6번 눌러요!');
-        if (n > T0 + 9.6 * I && !chk) { chk = 1; const ex = [4, 5, 6, 7, 8, 9].map(j => T0 + j * I), used = new Set(); let hit = 0;
-          ex.forEach(e => { let bi = -1, bd = 1e9; taps.forEach((t, i) => { const d = Math.abs(t - e); if (!used.has(i) && d < bd) { bd = d; bi = i; } }); if (bi >= 0 && bd <= 170) { used.add(bi); hit++; } });
-          if (hit === 6 && taps.length <= 7) return c.done(); c.toast('박자가 어긋났어요 (' + hit + '/6) 다시!'); begin(); } }, 30);
+  M.geiger = c => { // 온도계 눈금 맞추기 (슬라이더로 목표 온도에 맞추기)
+    let round = 0, T = 0;
+    c.show('목표 온도에 맞게 <b>슬라이더를 움직여</b> 온도계를 보정해요! 숫자가 목표와 거의 같으면 <b>보정하기</b>를 눌러요. (3번)', `<div class="mq" id="gb" style="font-size:22px">🎯 목표 <b id="gt2"></b></div><div class="mq" style="font-size:36px;height:70px">🌡️ <b id="gv">30.0</b>℃</div><div class="slr"><span>눈금</span><input type="range" id="gs2" min="300" max="450" value="300"></div>${stat()}<button class="b y" id="gok" style="width:100%;padding:18px">🔧 보정하기</button>`, () => {
+      const next = () => { T = rI(350, 420) / 10; $('#gt2').textContent = T.toFixed(1) + '℃'; $('#gs2').value = 300; $('#gv').textContent = '30.0'; say('보정 ' + round + ' / 3'); };
+      $('#gs2').oninput = () => { $('#gv').textContent = (+$('#gs2').value / 10).toFixed(1); };
+      $('#gok').onclick = () => { const v = +$('#gs2').value / 10; if (Math.abs(v - T) <= .3) { round++; if (round >= 3) return c.done(); c.toast('좋아요! 다음 온도계'); next(); } else c.toast(v < T ? '아직 낮아요! 더 올려요' : '너무 높아요! 내려요'); };
+      next();
     });
   };
-
   /* ===== 엔진실 ===== */
   M.engine = c => { // 과열되는 피스톤 식히기 (한 번에 하나만)
     c.show('피스톤 4개가 계속 과열돼요! <b>꾹 눌러서</b> 식혀요. 하나라도 100°가 되면 정지! 14초 버텨요.', `<div class="batg" id="ps"></div>${stat()}`, () => {
@@ -500,10 +511,10 @@ if (typeof window !== 'undefined') (function () {
     });
   };
   M.toolbox = c => { // 번갈아 탭하기 (래칫 렌치)
-    c.show('<b>왼쪽·오른쪽 버튼을 번갈아</b> 눌러 나사를 조여요! 같은 쪽을 연속으로 누르면 풀려요.', `<div class="mq" id="tw" style="font-size:64px;height:100px;line-height:90px">🔩</div><div class="tbar2"><i class="fill" id="tf"></i></div>${stat()}<div class="row2"><button class="b p" id="tl2" style="padding:26px">◀ 왼쪽</button><button class="b p" id="tr2" style="padding:26px">오른쪽 ▶</button></div>`, () => {
+    c.show('<b>왼쪽·오른쪽 버튼을 번갈아</b> 눌러 나사를 조여요! 같은 쪽을 연속으로 누르면 풀려요.', `<div class="mq" id="tw" style="font-size:64px;height:100px;display:flex;align-items:center;justify-content:center"><span id="tws" style="display:inline-block;line-height:1">🔩</span></div><div class="tbar2"><i class="fill" id="tf"></i></div>${stat()}<div class="row2"><button class="b p" id="tl2" style="padding:26px">◀ 왼쪽</button><button class="b p" id="tr2" style="padding:26px">오른쪽 ▶</button></div>`, () => {
       let p = 0, last = -1, rot = 0; const tap = s => { if (s === last) { p = Math.max(0, p - 12); c.toast('같은 쪽이에요!'); } else { p += 5; rot += 45; } last = s; if (p >= 100) c.done(); };
       $('#tl2').onpointerdown = () => tap(0); $('#tr2').onpointerdown = () => tap(1);
-      c.loop(() => { p = Math.max(0, p - .2); $('#tf').style.width = Math.min(100, p) + '%'; $('#tw').style.transform = `rotate(${rot}deg)`; say('조임 ' + Math.round(p) + '%'); }, 30);
+      c.loop(() => { p = Math.max(0, p - .2); $('#tf').style.width = Math.min(100, p) + '%'; $('#tws').style.transform = `rotate(${rot}deg)`; say('조임 ' + Math.round(p) + '%'); }, 30);
     });
   };
   M.turbine = c => { // 링 회전 퍼즐 (한 링을 돌리면 안쪽 링이 반대로)
@@ -597,9 +608,9 @@ if (typeof window !== 'undefined') (function () {
   };
   M.laundry = c => { // 저울 두 번으로 무거운 빨래 찾기
     const IC = ['👕', '👖', '🧦', '🧥', '👗', '🧣', '🧢', '👚', '🩳'];
-    c.show('빨래 9벌 중 <b>딱 하나만 더 무거워요!</b> 빨래를 눌러 ◀왼쪽/오른쪽▶ 접시에 올리고 저울에 <b>2번만</b> 재서 찾아요. 찾았으면 "답 고르기"!', `<div class="mq" id="bal"></div><div class="opts" id="lg"></div>${stat()}<div class="row2"><button class="b" id="wg">⚖️ 무게 재기</button><button class="b y" id="gs">🙋 답 고르기</button></div>`, () => {
+    c.show('빨래 9벌 중 <b>딱 하나만 더 무거워요!</b> 빨래를 눌러 ◀왼쪽/오른쪽▶ 접시에 올리고 저울에 <b>5번까지</b> 재서 찾아요. 찾았으면 "답 고르기"!', `<div class="mq" id="bal"></div><div class="opts" id="lg"></div>${stat()}<div class="row2"><button class="b" id="wg">⚖️ 무게 재기</button><button class="b y" id="gs">🙋 답 고르기</button></div>`, () => {
       let hv, sel, left, guess;
-      const init = () => { hv = rI(0, 8); sel = Array(9).fill(0); left = 2; guess = 0; $('#bal').textContent = '저울: 빨래를 올려보세요'; draw(); };
+      const init = () => { hv = rI(0, 8); sel = Array(9).fill(0); left = 5; guess = 0; $('#bal').textContent = '저울: 빨래를 올려보세요'; draw(); };
       const draw = () => { $('#lg').innerHTML = IC.map((e, i) => `<button class="opt big" data-i="${i}" style="background:${sel[i] === 1 ? '#2a5588' : sel[i] === 2 ? '#6b2340' : ''}">${e}<small>${sel[i] === 1 ? '◀' : sel[i] === 2 ? '▶' : ''}</small></button>`).join(''); say(guess ? '무거운 빨래를 고르세요!' : '남은 측정 ' + left + '번'); };
       $('#lg').onclick = e => { const b = e.target.closest('.opt'); if (!b) return; const i = +b.dataset.i; if (guess) { if (i === hv) return c.done(); c.toast('틀렸어요! 새로 섞었어요'); return init(); } sel[i] = (sel[i] + 1) % 3; draw(); };
       $('#wg').onclick = () => { if (guess) return; if (left <= 0) return c.toast('측정 기회를 다 썼어요! 답을 골라요'); let L = 0, R = 0, nl = 0, nr = 0; sel.forEach((s, i) => { const w = i === hv ? 2 : 1; if (s === 1) { L += w; nl++; } else if (s === 2) { R += w; nr++; } });
