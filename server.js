@@ -6,14 +6,19 @@ const http = require('http');
 const { Server } = require('socket.io');
 
 const { generateNpcReply } = require('./gemini.js');
+const { gate, isAuthorized } = require('./auth.js');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server);
+const io = new Server(server, {
+  allowRequest: (req, done) => done(null, isAuthorized(req))
+});
 
 app.get('/healthz', (req, res) => {
   res.send('ok');
 });
+
+app.use(gate);
 
 app.use(express.static(__dirname, { dotfiles: 'deny' }));
 
